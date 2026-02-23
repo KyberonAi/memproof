@@ -85,7 +85,7 @@ class TestAT003RequireApprovalApproved:
             scope=_scope(),
             context=_context(source="untrusted-tool"),
         )
-        # With no Attesta, goes to manual queue → pending_approval
+        # With no Attesta, goes to manual queue -> pending_approval
         assert result.status == OperationStatus.pending_approval
 
         # Now approve it
@@ -231,10 +231,11 @@ class TestAT010PolicySchema:
 class TestAT011EventSchema:
     async def test_events_have_schema_version(self, mp):
         result = await mp.remember(content="event test", scope=_scope(), context=_context())
-        events = mp._event_ledger.get_events_for_operation(result.operation_id)
-        assert len(events) >= 1
-        for e in events:
-            assert e.schema_version == "1.0.0"
+        qr = mp.query_audit_trail(trace_id=result.operation_id)
+        assert len(qr.events) >= 1
+        for e in qr.events:
+            assert e.payload is not None
+            assert e.payload["schema_version"] == "1.0.0"
 
 
 # -- AT-012: LangGraph Adapter --
@@ -326,12 +327,12 @@ class TestAT015Performance:
 class TestAT016Reliability:
     async def test_events_always_emitted(self, mp):
         result = await mp.remember(content="reliability test", scope=_scope(), context=_context())
-        events = mp._event_ledger.get_events_for_operation(result.operation_id)
-        event_types = {e.event_type for e in events}
-        assert EventType.received in event_types
-        assert EventType.risk_assessed in event_types
-        assert EventType.policy_decided in event_types
-        assert EventType.committed in event_types
+        qr = mp.query_audit_trail(trace_id=result.operation_id)
+        event_types = {e.event_type for e in qr.events}
+        assert EventType.received.value in event_types
+        assert EventType.risk_assessed.value in event_types
+        assert EventType.policy_decided.value in event_types
+        assert EventType.committed.value in event_types
 
 
 # -- AT-017: Security (library-level) --

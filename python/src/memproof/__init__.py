@@ -1,5 +1,7 @@
 """Memproof — framework-agnostic memory control layer for AI agents."""
 
+from trailproof import TrailEvent, VerifyResult, QueryResult
+
 from .memproof import Memproof
 from .config import MemproofConfig, load_config
 from .errors import (
@@ -32,7 +34,6 @@ from .models.core import (
     MemoryOperationResponse,
     MemorySearchResponse,
     OperationStatusResponse,
-    OperationEvent,
 )
 
 __version__ = "0.2.0"
@@ -77,5 +78,8 @@ __all__ = [
     "MemoryOperationResponse",
     "MemorySearchResponse",
     "OperationStatusResponse",
-    "OperationEvent",
+    # Trailproof re-exports
+    "TrailEvent",
+    "VerifyResult",
+    "QueryResult",
 ]

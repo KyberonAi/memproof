@@ -1,4 +1,4 @@
-"""Phase 3 stress tests for event pipeline and in-memory adapters."""
+"""Phase 3 stress tests for Trailproof event pipeline and in-memory adapters."""
 
 from __future__ import annotations
 
@@ -6,11 +6,10 @@ import time
 from datetime import datetime, timezone
 
 import pytest
+from trailproof import Trailproof
 
 from memproof.adapters.in_memory import InMemoryAdapter
-from memproof.events.async_pipeline import AsyncEventPipeline
-from memproof.events.ledger import EventLedger
-from memproof.models.core import EventType, MemoryRecord, MemoryScope
+from memproof.models.core import MemoryRecord, MemoryScope
 
 
 def _scope() -> MemoryScope:
@@ -34,28 +33,26 @@ def _memory(memory_id: str, content: str) -> MemoryRecord:
     )
 
 
-@pytest.mark.asyncio
-async def test_async_event_pipeline_high_volume_flush() -> None:
+def test_trailproof_high_volume_emit_and_verify() -> None:
+    """Emit 2000 events into Trailproof and verify the hash chain is intact."""
     total = 2000
-    ledger = EventLedger("1.0.0")
-    pipeline = AsyncEventPipeline(
-        ledger=ledger,
-        flush_interval=0.01,
-        max_batch_size=total,
-        max_queue_size=total,
-    )
+    tp = Trailproof(store="memory")
 
-    await pipeline.start()
     for i in range(total):
-        pipeline.emit_async(
-            operation_id=f"op-stress-{i}",
-            event_type=EventType.received,
-            scope=_scope(),
+        tp.emit(
+            event_type="memproof.pipeline.received",
+            actor_id="stress-agent",
+            tenant_id="tenant-stress",
+            payload={"index": i},
+            trace_id=f"op-stress-{i}",
         )
-    await pipeline.stop()
 
-    events, _ = ledger.query(limit=total + 10)
-    assert len(events) == total
+    result = tp.verify()
+    assert result.intact is True
+    assert result.total == total
+
+    qr = tp.query(event_type="memproof.pipeline.received", limit=total + 10)
+    assert len(qr.events) == total
 
 
 @pytest.mark.asyncio

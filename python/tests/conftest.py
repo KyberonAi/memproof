@@ -6,11 +6,11 @@ from datetime import datetime, timezone
 from pathlib import Path
 
 import pytest
+from trailproof import Trailproof
 
 from memproof import Memproof, MemoryScope, OperationContext, ActorType
 from memproof.adapters.in_memory import InMemoryAdapter
 from memproof.approval.broker import ApprovalBroker
-from memproof.events.ledger import EventLedger
 from memproof.idempotency import IdempotencyStore
 from memproof.orchestrator.pipeline import Orchestrator
 from memproof.policy.engine import PolicyEngine, load_policy
@@ -48,8 +48,8 @@ def policy_engine(policy_config):
 
 
 @pytest.fixture
-def event_ledger():
-    return EventLedger("1.0.0")
+def trailproof_instance():
+    return Trailproof(store="memory")
 
 
 @pytest.fixture
@@ -73,12 +73,15 @@ def approval_broker():
 
 
 @pytest.fixture
-def orchestrator(adapter, risk_engine, policy_engine, event_ledger, quarantine_store, approval_broker, idempotency_store):
+def orchestrator(
+    adapter, risk_engine, policy_engine, trailproof_instance,
+    quarantine_store, approval_broker, idempotency_store,
+):
     return Orchestrator(
         adapter=adapter,
         risk_engine=risk_engine,
         policy_engine=policy_engine,
-        event_ledger=event_ledger,
+        trailproof=trailproof_instance,
         quarantine_store=quarantine_store,
         approval_broker=approval_broker,
         idempotency_store=idempotency_store,

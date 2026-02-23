@@ -7,6 +7,8 @@ from inspect import isawaitable
 from pathlib import Path
 from typing import Any
 
+from trailproof import Trailproof, VerifyResult, QueryResult
+
 from .adapters.base import MemoryAdapter
 from .adapters.in_memory import InMemoryAdapter
 from .adapters.langgraph import LangGraphAdapter
@@ -14,9 +16,6 @@ from .adapters.mcp_memory import MCPMemoryAdapter
 from .adapters.openai_sessions import OpenAISessionsAdapter
 from .approval.broker import ApprovalBroker
 from .config import MemproofConfig
-from .events.ledger import EventLedger
-from .events.signer import EventSigner
-from .events.sqlite_ledger import SqliteEventLedger
 from .errors import MemproofError
 from .idempotency import IdempotencyStore
 from .models.core import (
@@ -79,20 +78,14 @@ def _create_adapter(config: MemproofConfig) -> MemoryAdapter:
     return InMemoryAdapter()
 
 
-def _create_event_ledger(config: MemproofConfig) -> EventLedger | SqliteEventLedger:
-    """Create the event ledger (in-memory or SQLite-backed), with optional signing."""
-    signer = None
-    if config.event_signing_enabled and config.event_signing_key:
-        signer = EventSigner(config.event_signing_key)
-
-    if config.event_store == "sqlite":
-        return SqliteEventLedger(
-            schema_version=config.event_schema_version,
-            db_path=config.event_db_path,
-            signer=signer,
-        )
-
-    return EventLedger(config.event_schema_version)
+def _create_trailproof(config: MemproofConfig) -> Trailproof:
+    """Create a Trailproof instance for audit trail tracking."""
+    kwargs: dict[str, Any] = {"store": config.trail_store}
+    if config.trail_store_path:
+        kwargs["path"] = config.trail_store_path
+    if config.trail_signing_key:
+        kwargs["signing_key"] = config.trail_signing_key
+    return Trailproof(**kwargs)
 
 
 class Memproof:
@@ -123,10 +116,9 @@ class Memproof:
         openai_api_key: str = "",
         openai_organization: str = "",
         mcp_server_url: str = "",
-        event_store: str = "memory",
-        event_db_path: str = "memproof_events.db",
-        event_signing_enabled: bool = False,
-        event_signing_key: str = "",
+        trail_store: str = "memory",
+        trail_store_path: str | None = None,
+        trail_signing_key: str | None = None,
         attesta_enabled: bool = False,
         attesta_url: str = "",
         attesta_token: str = "",
@@ -141,10 +133,9 @@ class Memproof:
                 openai_api_key=openai_api_key,
                 openai_organization=openai_organization,
                 mcp_server_url=mcp_server_url,
-                event_store=event_store,
-                event_db_path=event_db_path,
-                event_signing_enabled=event_signing_enabled,
-                event_signing_key=event_signing_key,
+                trail_store=trail_store,
+                trail_store_path=trail_store_path,
+                trail_signing_key=trail_signing_key,
                 attesta_enabled=attesta_enabled,
                 attesta_url=attesta_url,
                 attesta_token=attesta_token,
@@ -174,7 +165,7 @@ class Memproof:
         policy_config = load_policy(config.policy_path, policy_schema_path)
         risk_engine = RiskEngine(policy_config.risk_thresholds)
         policy_engine = PolicyEngine(policy_config)
-        event_ledger = _create_event_ledger(config)
+        trailproof = _create_trailproof(config)
         quarantine_store = QuarantineStore()
         approval_broker = ApprovalBroker(
             attesta_url=config.attesta_url,
@@ -184,28 +175,17 @@ class Memproof:
         idempotency_store = IdempotencyStore()
         adapter_instance = _create_adapter(config)
 
-        # Optionally wrap ledger with async pipeline
-        self._async_pipeline = None
-        active_ledger: Any = event_ledger
-        if config.async_events:
-            from .events.async_pipeline import AsyncEventPipeline
-            self._async_pipeline = AsyncEventPipeline(
-                event_ledger,
-                flush_interval=config.async_events_flush_interval,
-            )
-            active_ledger = self._async_pipeline
-
         self._orchestrator = Orchestrator(
             adapter=adapter_instance,
             risk_engine=risk_engine,
             policy_engine=policy_engine,
-            event_ledger=active_ledger,
+            trailproof=trailproof,
             quarantine_store=quarantine_store,
             approval_broker=approval_broker,
             idempotency_store=idempotency_store,
         )
 
-        self._event_ledger = active_ledger
+        self._trailproof = trailproof
         self._quarantine_store = quarantine_store
         self._adapter = adapter_instance
 
@@ -333,6 +313,14 @@ class Memproof:
         """Deny a pending operation."""
         return await self._orchestrator.deny_operation(operation_id, actor_id, notes)
 
+    def verify_audit_trail(self) -> VerifyResult:
+        """Verify the integrity of the Trailproof audit trail hash chain."""
+        return self._trailproof.verify()
+
+    def query_audit_trail(self, **kwargs: Any) -> QueryResult:
+        """Query the Trailproof audit trail with optional filters."""
+        return self._trailproof.query(**kwargs)
+
     async def _check_auth(
         self,
         context: OperationContext,
@@ -354,13 +342,3 @@ class Memproof:
         allowed = await verdict if isawaitable(verdict) else verdict
         if not allowed:
             raise MemproofError("AUTH_DENIED", "Operation denied by auth hook")
-
-    async def start(self) -> None:
-        """Start background tasks (async event pipeline). Call this if async_events is enabled."""
-        if self._async_pipeline:
-            await self._async_pipeline.start()
-
-    async def stop(self) -> None:
-        """Stop background tasks. Call this on shutdown if async_events is enabled."""
-        if self._async_pipeline:
-            await self._async_pipeline.stop()

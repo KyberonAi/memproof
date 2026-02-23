@@ -74,7 +74,7 @@ class Orchestrator:
         adapter: MemoryAdapter,
         risk_engine: RiskEngine,
         policy_engine: PolicyEngine,
-        event_ledger: Any,
+        trailproof: Any,
         quarantine_store: QuarantineStore,
         approval_broker: ApprovalBroker,
         idempotency_store: IdempotencyStore,
@@ -82,12 +82,44 @@ class Orchestrator:
         self.adapter = adapter
         self.risk_engine = risk_engine
         self.policy_engine = policy_engine
-        self.event_ledger = event_ledger
+        self.trailproof = trailproof
         self.quarantine_store = quarantine_store
         self.approval_broker = approval_broker
         self.idempotency_store = idempotency_store
         self.redactor = ContentRedactor()
         self._operations: dict[str, OperationRecord] = {}
+
+    def _emit(
+        self,
+        event_type: EventType,
+        scope: MemoryScope | None,
+        context: OperationContext | None,
+        operation_id: str,
+        operation_type: str | None = None,
+        extra_payload: dict[str, Any] | None = None,
+    ) -> None:
+        """Emit a Trailproof event for the given pipeline stage."""
+        payload: dict[str, object] = {
+            "operation_id": operation_id,
+            "schema_version": "1.0.0",
+        }
+        if scope:
+            payload["project_id"] = scope.project_id
+        if operation_type:
+            payload["operation_type"] = operation_type
+        if extra_payload:
+            payload.update(extra_payload)
+
+        actor_id = context.actor_id if context else "system"
+        tenant_id = (scope.tenant_id if scope else None) or "default"
+
+        self.trailproof.emit(
+            event_type=event_type.value,
+            actor_id=actor_id,
+            tenant_id=tenant_id,
+            payload=payload,
+            trace_id=operation_id,
+        )
 
     async def create_memory(
         self,
@@ -109,16 +141,20 @@ class Orchestrator:
         operation_id = f"op-{uuid.uuid4().hex[:16]}"
 
         # Stage 1: Received
-        self.event_ledger.emit(operation_id, EventType.received, request.scope)
+        self._emit(
+            EventType.received, request.scope, request.context, operation_id,
+            operation_type="remember",
+        )
 
         # Stage 2: Risk assessment
         risk = self.risk_engine.assess(
             OperationType.remember, request.content, request.scope, request.context
         )
         content_flags = self.risk_engine.assess_content_flags(request.content)
-        self.event_ledger.emit(
-            operation_id, EventType.risk_assessed, request.scope,
-            {"score": risk.score, "level": risk.level.value},
+        self._emit(
+            EventType.risk_assessed, request.scope, request.context, operation_id,
+            operation_type="remember",
+            extra_payload={"score": risk.score, "level": risk.level.value},
         )
 
         # Stage 3: Policy evaluation
@@ -126,9 +162,10 @@ class Orchestrator:
             OperationType.remember, risk, request.scope, request.context,
             content_flags, len(request.content),
         )
-        self.event_ledger.emit(
-            operation_id, EventType.policy_decided, request.scope,
-            {"action": decision.action.value, "reason_codes": decision.reason_codes},
+        self._emit(
+            EventType.policy_decided, request.scope, request.context, operation_id,
+            operation_type="remember",
+            extra_payload={"action": decision.action.value, "reason_codes": decision.reason_codes},
         )
 
         # Stage 4: Execute based on decision
@@ -137,7 +174,10 @@ class Orchestrator:
                 operation_id, OperationType.remember, OperationStatus.blocked,
                 decision, risk, request_payload=storage_body, scope=request.scope,
             )
-            self.event_ledger.emit(operation_id, EventType.blocked, request.scope)
+            self._emit(
+                EventType.blocked, request.scope, request.context, operation_id,
+                operation_type="remember",
+            )
             raise PolicyDeniedError(
                 details={"rule_id": (decision.matched_rule_ids or [""])[0], "operation_id": operation_id}
             )
@@ -148,7 +188,10 @@ class Orchestrator:
                 operation_id, OperationType.remember, OperationStatus.quarantined,
                 decision, risk, request_payload=storage_body, scope=request.scope,
             )
-            self.event_ledger.emit(operation_id, EventType.blocked, request.scope)
+            self._emit(
+                EventType.blocked, request.scope, request.context, operation_id,
+                operation_type="remember",
+            )
             raise QuarantinedError(
                 details={"operation_id": operation_id, "reason_codes": decision.reason_codes}
             )
@@ -158,7 +201,10 @@ class Orchestrator:
                 operation_id, OperationType.remember, request.scope,
                 request.context, risk, redacted_content,
             )
-            self.event_ledger.emit(operation_id, EventType.approval_requested, request.scope)
+            self._emit(
+                EventType.approval_requested, request.scope, request.context, operation_id,
+                operation_type="remember",
+            )
 
             if result is None:
                 # Async approval - store as pending
@@ -180,7 +226,10 @@ class Orchestrator:
                     operation_id, OperationType.remember, OperationStatus.blocked,
                     decision, risk, scope=request.scope,
                 )
-                self.event_ledger.emit(operation_id, EventType.blocked, request.scope)
+                self._emit(
+                    EventType.blocked, request.scope, request.context, operation_id,
+                    operation_type="remember",
+                )
                 raise ApprovalDeniedError(details={"operation_id": operation_id})
 
         # Stage 5: Provider execution
@@ -197,7 +246,10 @@ class Orchestrator:
             updated_at=now,
         )
 
-        self.event_ledger.emit(operation_id, EventType.provider_attempted, request.scope)
+        self._emit(
+            EventType.provider_attempted, request.scope, request.context, operation_id,
+            operation_type="remember",
+        )
 
         try:
             stored = await self.adapter.create_memory(memory)
@@ -209,7 +261,10 @@ class Orchestrator:
             raise ProviderUnavailableError(f"Adapter error: {e.message}")
 
         # Stage 6: Committed
-        self.event_ledger.emit(operation_id, EventType.committed, request.scope)
+        self._emit(
+            EventType.committed, request.scope, request.context, operation_id,
+            operation_type="remember",
+        )
         self._store_operation(
             operation_id, OperationType.remember, OperationStatus.committed,
             decision, risk, memory_id=memory_id, scope=request.scope,
@@ -255,21 +310,30 @@ class Orchestrator:
             else body
         )
 
-        self.event_ledger.emit(operation_id, EventType.received, use_scope)
+        self._emit(
+            EventType.received, use_scope, request.context, operation_id,
+            operation_type="update",
+        )
 
         risk = self.risk_engine.assess(
             OperationType.update, content, use_scope, request.context
         )
         content_flags = self.risk_engine.assess_content_flags(content)
-        self.event_ledger.emit(operation_id, EventType.risk_assessed, use_scope,
-            {"score": risk.score, "level": risk.level.value})
+        self._emit(
+            EventType.risk_assessed, use_scope, request.context, operation_id,
+            operation_type="update",
+            extra_payload={"score": risk.score, "level": risk.level.value},
+        )
 
         decision = self.policy_engine.evaluate(
             OperationType.update, risk, use_scope, request.context,
             content_flags, len(content),
         )
-        self.event_ledger.emit(operation_id, EventType.policy_decided, use_scope,
-            {"action": decision.action.value})
+        self._emit(
+            EventType.policy_decided, use_scope, request.context, operation_id,
+            operation_type="update",
+            extra_payload={"action": decision.action.value},
+        )
 
         if decision.action == DecisionAction.deny:
             self._store_operation(
@@ -281,7 +345,10 @@ class Orchestrator:
                 memory_id=memory_id,
                 scope=use_scope,
             )
-            self.event_ledger.emit(operation_id, EventType.blocked, use_scope)
+            self._emit(
+                EventType.blocked, use_scope, request.context, operation_id,
+                operation_type="update",
+            )
             raise PolicyDeniedError(details={"operation_id": operation_id})
 
         if decision.action == DecisionAction.quarantine:
@@ -295,14 +362,20 @@ class Orchestrator:
                 memory_id=memory_id,
                 scope=use_scope,
             )
-            self.event_ledger.emit(operation_id, EventType.blocked, use_scope)
+            self._emit(
+                EventType.blocked, use_scope, request.context, operation_id,
+                operation_type="update",
+            )
             raise QuarantinedError(details={"operation_id": operation_id})
 
         if decision.action == DecisionAction.require_approval:
             result = await self.approval_broker.request_approval(
                 operation_id, OperationType.update, use_scope, request.context, risk, redacted_content
             )
-            self.event_ledger.emit(operation_id, EventType.approval_requested, use_scope)
+            self._emit(
+                EventType.approval_requested, use_scope, request.context, operation_id,
+                operation_type="update",
+            )
             if result is None:
                 self._store_operation(
                     operation_id,
@@ -332,10 +405,16 @@ class Orchestrator:
                     memory_id=memory_id,
                     scope=use_scope,
                 )
-                self.event_ledger.emit(operation_id, EventType.blocked, use_scope)
+                self._emit(
+                    EventType.blocked, use_scope, request.context, operation_id,
+                    operation_type="update",
+                )
                 raise ApprovalDeniedError(details={"operation_id": operation_id})
 
-        self.event_ledger.emit(operation_id, EventType.provider_attempted, use_scope)
+        self._emit(
+            EventType.provider_attempted, use_scope, request.context, operation_id,
+            operation_type="update",
+        )
         try:
             patch = request.model_dump(mode="json", exclude={"context"}, exclude_none=True)
             if "content" in patch:
@@ -346,7 +425,10 @@ class Orchestrator:
                 raise NotFoundError(f"Memory {memory_id} not found")
             raise ProviderUnavailableError(f"Adapter error: {e.message}")
 
-        self.event_ledger.emit(operation_id, EventType.committed, use_scope)
+        self._emit(
+            EventType.committed, use_scope, request.context, operation_id,
+            operation_type="update",
+        )
         self._store_operation(
             operation_id,
             OperationType.update,
@@ -387,18 +469,27 @@ class Orchestrator:
         use_scope = scope or existing.scope
         redacted_existing_content, _ = self.redactor.redact(existing.content)
 
-        self.event_ledger.emit(operation_id, EventType.received, use_scope)
+        self._emit(
+            EventType.received, use_scope, context, operation_id,
+            operation_type="forget",
+        )
 
         risk = self.risk_engine.assess(OperationType.forget, existing.content, use_scope, context)
         content_flags = self.risk_engine.assess_content_flags(existing.content)
-        self.event_ledger.emit(operation_id, EventType.risk_assessed, use_scope,
-            {"score": risk.score, "level": risk.level.value})
+        self._emit(
+            EventType.risk_assessed, use_scope, context, operation_id,
+            operation_type="forget",
+            extra_payload={"score": risk.score, "level": risk.level.value},
+        )
 
         decision = self.policy_engine.evaluate(
             OperationType.forget, risk, use_scope, context, content_flags, len(existing.content)
         )
-        self.event_ledger.emit(operation_id, EventType.policy_decided, use_scope,
-            {"action": decision.action.value})
+        self._emit(
+            EventType.policy_decided, use_scope, context, operation_id,
+            operation_type="forget",
+            extra_payload={"action": decision.action.value},
+        )
 
         if decision.action == DecisionAction.deny:
             self._store_operation(
@@ -410,7 +501,10 @@ class Orchestrator:
                 memory_id=memory_id,
                 scope=use_scope,
             )
-            self.event_ledger.emit(operation_id, EventType.blocked, use_scope)
+            self._emit(
+                EventType.blocked, use_scope, context, operation_id,
+                operation_type="forget",
+            )
             raise PolicyDeniedError(details={"operation_id": operation_id})
 
         if decision.action == DecisionAction.quarantine:
@@ -424,14 +518,20 @@ class Orchestrator:
                 memory_id=memory_id,
                 scope=use_scope,
             )
-            self.event_ledger.emit(operation_id, EventType.blocked, use_scope)
+            self._emit(
+                EventType.blocked, use_scope, context, operation_id,
+                operation_type="forget",
+            )
             raise QuarantinedError(details={"operation_id": operation_id})
 
         if decision.action == DecisionAction.require_approval:
             result = await self.approval_broker.request_approval(
                 operation_id, OperationType.forget, use_scope, context, risk, redacted_existing_content
             )
-            self.event_ledger.emit(operation_id, EventType.approval_requested, use_scope)
+            self._emit(
+                EventType.approval_requested, use_scope, context, operation_id,
+                operation_type="forget",
+            )
             if result is None:
                 self._store_operation(
                     operation_id,
@@ -461,10 +561,16 @@ class Orchestrator:
                     memory_id=memory_id,
                     scope=use_scope,
                 )
-                self.event_ledger.emit(operation_id, EventType.blocked, use_scope)
+                self._emit(
+                    EventType.blocked, use_scope, context, operation_id,
+                    operation_type="forget",
+                )
                 raise ApprovalDeniedError(details={"operation_id": operation_id})
 
-        self.event_ledger.emit(operation_id, EventType.provider_attempted, use_scope)
+        self._emit(
+            EventType.provider_attempted, use_scope, context, operation_id,
+            operation_type="forget",
+        )
         try:
             await self.adapter.delete_memory(memory_id)
         except AdapterError as e:
@@ -472,7 +578,10 @@ class Orchestrator:
                 raise NotFoundError(f"Memory {memory_id} not found")
             raise ProviderUnavailableError(f"Adapter error: {e.message}")
 
-        self.event_ledger.emit(operation_id, EventType.committed, use_scope)
+        self._emit(
+            EventType.committed, use_scope, context, operation_id,
+            operation_type="forget",
+        )
         self._store_operation(
             operation_id,
             OperationType.forget,
@@ -500,26 +609,41 @@ class Orchestrator:
 
     async def search_memories(self, request: MemorySearchRequest) -> MemorySearchResponse:
         operation_id = f"op-{uuid.uuid4().hex[:16]}"
-        self.event_ledger.emit(operation_id, EventType.received, request.scope)
+        self._emit(
+            EventType.received, request.scope, request.context, operation_id,
+            operation_type="search",
+        )
 
         risk = self.risk_engine.assess(
             OperationType.search, request.query, request.scope, request.context
         )
-        self.event_ledger.emit(operation_id, EventType.risk_assessed, request.scope,
-            {"score": risk.score, "level": risk.level.value})
+        self._emit(
+            EventType.risk_assessed, request.scope, request.context, operation_id,
+            operation_type="search",
+            extra_payload={"score": risk.score, "level": risk.level.value},
+        )
 
         content_flags = self.risk_engine.assess_content_flags(request.query)
         decision = self.policy_engine.evaluate(
             OperationType.search, risk, request.scope, request.context, content_flags, len(request.query)
         )
-        self.event_ledger.emit(operation_id, EventType.policy_decided, request.scope,
-            {"action": decision.action.value})
+        self._emit(
+            EventType.policy_decided, request.scope, request.context, operation_id,
+            operation_type="search",
+            extra_payload={"action": decision.action.value},
+        )
 
         if decision.action == DecisionAction.deny:
-            self.event_ledger.emit(operation_id, EventType.blocked, request.scope)
+            self._emit(
+                EventType.blocked, request.scope, request.context, operation_id,
+                operation_type="search",
+            )
             raise PolicyDeniedError(details={"operation_id": operation_id})
 
-        self.event_ledger.emit(operation_id, EventType.provider_attempted, request.scope)
+        self._emit(
+            EventType.provider_attempted, request.scope, request.context, operation_id,
+            operation_type="search",
+        )
         try:
             hits = await self.adapter.search_memories(
                 request.query, request.scope.model_dump(), request.limit, request.filters
@@ -527,7 +651,10 @@ class Orchestrator:
         except AdapterError as e:
             raise ProviderUnavailableError(f"Adapter error: {e.message}")
 
-        self.event_ledger.emit(operation_id, EventType.committed, request.scope)
+        self._emit(
+            EventType.committed, request.scope, request.context, operation_id,
+            operation_type="search",
+        )
         return MemorySearchResponse(hits=hits)
 
     def get_operation_status(self, operation_id: str) -> OperationStatusResponse:
@@ -545,7 +672,9 @@ class Orchestrator:
             updated_at=op.updated_at,
         )
 
-    async def approve_operation(self, operation_id: str, actor_id: str, notes: str | None = None) -> OperationStatusResponse:
+    async def approve_operation(
+        self, operation_id: str, actor_id: str, notes: str | None = None,
+    ) -> OperationStatusResponse:
         op = self._operations.get(operation_id)
         if not op:
             raise NotFoundError(f"Operation {operation_id} not found")
@@ -580,13 +709,17 @@ class Orchestrator:
 
         op.status = OperationStatus.committed
         op.updated_at = datetime.now(timezone.utc)
-        self.event_ledger.emit(operation_id, EventType.committed, op.scope, {
-            "approval": {
-                "actor_id": actor_id,
-                "notes": notes,
-                "decision": "approved",
-            }
-        })
+
+        self._emit(
+            EventType.committed, op.scope, None, operation_id,
+            extra_payload={
+                "approval": {
+                    "actor_id": actor_id,
+                    "notes": notes,
+                    "decision": "approved",
+                },
+            },
+        )
 
         return OperationStatusResponse(
             operation_id=op.operation_id, operation_type=op.operation_type,
@@ -595,7 +728,9 @@ class Orchestrator:
             created_at=op.created_at, updated_at=op.updated_at,
         )
 
-    async def deny_operation(self, operation_id: str, actor_id: str, notes: str | None = None) -> OperationStatusResponse:
+    async def deny_operation(
+        self, operation_id: str, actor_id: str, notes: str | None = None,
+    ) -> OperationStatusResponse:
         op = self._operations.get(operation_id)
         if not op:
             raise NotFoundError(f"Operation {operation_id} not found")
@@ -605,13 +740,17 @@ class Orchestrator:
         self.approval_broker.resolve_manual(operation_id, False, actor_id, notes)
         op.status = OperationStatus.blocked
         op.updated_at = datetime.now(timezone.utc)
-        self.event_ledger.emit(operation_id, EventType.blocked, op.scope, {
-            "approval": {
-                "actor_id": actor_id,
-                "notes": notes,
-                "decision": "denied",
-            }
-        })
+
+        self._emit(
+            EventType.blocked, op.scope, None, operation_id,
+            extra_payload={
+                "approval": {
+                    "actor_id": actor_id,
+                    "notes": notes,
+                    "decision": "denied",
+                },
+            },
+        )
 
         return OperationStatusResponse(
             operation_id=op.operation_id, operation_type=op.operation_type,

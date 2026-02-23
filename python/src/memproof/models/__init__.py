@@ -19,8 +19,6 @@ from .core import (
     MemorySearchResponse,
     MemoryOperationResponse,
     OperationStatusResponse,
-    OperationEvent,
-    AuditEventQueryResponse,
     ErrorDetail,
     ErrorResponse,
 )
@@ -46,8 +44,6 @@ __all__ = [
     "MemorySearchResponse",
     "MemoryOperationResponse",
     "OperationStatusResponse",
-    "OperationEvent",
-    "AuditEventQueryResponse",
     "ErrorDetail",
     "ErrorResponse",
 ]

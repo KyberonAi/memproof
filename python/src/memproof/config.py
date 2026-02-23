@@ -14,16 +14,11 @@ class MemproofConfig(BaseModel):
     attesta_enabled: bool = False
     attesta_url: str = ""
     attesta_token: str = ""
-    # Event ledger
+    # Trailproof audit trail
     event_schema_version: str = "1.0.0"
-    event_store: str = "memory"  # "memory" or "sqlite"
-    event_db_path: str = "memproof_events.db"
-    # Event signing for tamper evidence
-    event_signing_enabled: bool = False
-    event_signing_key: str = ""
-    # Async event pipeline
-    async_events: bool = False
-    async_events_flush_interval: float = 0.5
+    trail_store: str = "memory"  # "memory" or "jsonl"
+    trail_store_path: str | None = None
+    trail_signing_key: str | None = None
     # Real adapter backends
     langgraph_url: str = ""
     langgraph_api_key: str = ""
@@ -39,6 +34,8 @@ class MemproofConfig(BaseModel):
 
 def load_config() -> MemproofConfig:
     """Load config from environment or defaults."""
+    trail_store_path_env = os.environ.get("MEMPROOF_TRAIL_STORE_PATH")
+    trail_signing_key_env = os.environ.get("MEMPROOF_TRAIL_SIGNING_KEY")
     return MemproofConfig(
         policy_path=os.environ.get("MEMPROOF_POLICY_PATH", "memproof.yaml"),
         adapter=os.environ.get("MEMPROOF_ADAPTER", "in_memory"),
@@ -46,12 +43,9 @@ def load_config() -> MemproofConfig:
         attesta_url=os.environ.get("MEMPROOF_ATTESTA_URL", ""),
         attesta_token=os.environ.get("MEMPROOF_ATTESTA_TOKEN", ""),
         event_schema_version=os.environ.get("MEMPROOF_EVENT_SCHEMA_VERSION", "1.0.0"),
-        event_store=os.environ.get("MEMPROOF_EVENT_STORE", "memory"),
-        event_db_path=os.environ.get("MEMPROOF_EVENT_DB_PATH", "memproof_events.db"),
-        event_signing_enabled=os.environ.get("MEMPROOF_EVENT_SIGNING_ENABLED", "false").lower() == "true",
-        event_signing_key=os.environ.get("MEMPROOF_EVENT_SIGNING_KEY", ""),
-        async_events=os.environ.get("MEMPROOF_ASYNC_EVENTS", "false").lower() == "true",
-        async_events_flush_interval=float(os.environ.get("MEMPROOF_ASYNC_EVENTS_FLUSH_INTERVAL", "0.5")),
+        trail_store=os.environ.get("MEMPROOF_TRAIL_STORE", "memory"),
+        trail_store_path=trail_store_path_env if trail_store_path_env else None,
+        trail_signing_key=trail_signing_key_env if trail_signing_key_env else None,
         langgraph_url=os.environ.get("MEMPROOF_LANGGRAPH_URL", ""),
         langgraph_api_key=os.environ.get("MEMPROOF_LANGGRAPH_API_KEY", ""),
         openai_api_key=os.environ.get("MEMPROOF_OPENAI_API_KEY", ""),

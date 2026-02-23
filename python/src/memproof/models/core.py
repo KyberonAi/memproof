@@ -24,13 +24,13 @@ class RiskLevel(str, Enum):
 
 
 class EventType(str, Enum):
-    received = "received"
-    risk_assessed = "risk_assessed"
-    policy_decided = "policy_decided"
-    approval_requested = "approval_requested"
-    provider_attempted = "provider_attempted"
-    committed = "committed"
-    blocked = "blocked"
+    received = "memproof.pipeline.received"
+    risk_assessed = "memproof.pipeline.risk_assessed"
+    policy_decided = "memproof.pipeline.policy_decided"
+    approval_requested = "memproof.pipeline.approval_requested"
+    provider_attempted = "memproof.pipeline.provider_attempted"
+    committed = "memproof.pipeline.committed"
+    blocked = "memproof.pipeline.blocked"
 
 
 class OperationStatus(str, Enum):
@@ -172,22 +172,6 @@ class OperationStatusResponse(BaseModel):
     risk_assessment: RiskAssessment | None = None
     created_at: datetime | None = None
     updated_at: datetime | None = None
-
-
-class OperationEvent(BaseModel):
-    event_id: str
-    schema_version: str
-    operation_id: str
-    event_type: EventType
-    timestamp: datetime
-    tenant_id: str | None = None
-    project_id: str | None = None
-    payload: dict[str, Any] | None = None
-
-
-class AuditEventQueryResponse(BaseModel):
-    events: list[OperationEvent]
-    next_cursor: str | None = None
 
 
 # --- Error Models ---

@@ -7,12 +7,13 @@ name = "memproof"
 version = "0.2.0"
 description = "Framework-agnostic memory control layer for AI agents"
 requires-python = ">=3.11"
-license = { text = "MIT" }
+license = { text = "Apache-2.0" }
 dependencies = [
     "pydantic>=2.10.0",
     "pyyaml>=6.0",
     "jsonschema>=4.23.0",
     "httpx>=0.28.0",
+    "trailproof>=0.1.0",
 ]
 
 [project.optional-dependencies]
@@ -46,3 +47,13 @@ line-length = 100
 [tool.mypy]
 python_version = "3.11"
 strict = true
+
+[[tool.mypy.overrides]]
+module = "trailproof"
+ignore_missing_imports = true
+follow_untyped_imports = true
+
+[[tool.mypy.overrides]]
+module = "trailproof.*"
+ignore_missing_imports = true
+follow_untyped_imports = true
