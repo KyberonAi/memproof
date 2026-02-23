@@ -48,7 +48,6 @@ export type {
   MemorySearchResponse,
   MemoryOperationResponse,
   OperationStatusResponse,
-  OperationEvent,
 } from "./types.js";
 
 // -- Errors -----------------------------------------------------------------
@@ -106,11 +105,9 @@ export type { OpenAISessionsBackend } from "./adapters/openai-sessions.js";
 export { MCPMemoryAdapter } from "./adapters/mcp-memory.js";
 export type { MCPMemoryBackend } from "./adapters/mcp-memory.js";
 
-// -- Events -----------------------------------------------------------------
+// -- Trailproof re-exports ---------------------------------------------------
 
-export { EventLedger } from "./events/ledger.js";
-export { EventSigner } from "./events/signer.js";
-export { AsyncEventPipeline } from "./events/async-pipeline.js";
+export type { TrailEvent, VerifyResult, QueryResult } from "@kyberonai/trailproof";
 
 // -- Approval ---------------------------------------------------------------
 

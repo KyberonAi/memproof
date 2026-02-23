@@ -40,13 +40,13 @@ export type RiskLevel = (typeof RiskLevel)[keyof typeof RiskLevel];
  * Event types in the operation lifecycle.
  */
 export const EventType = {
-  RECEIVED: "received",
-  RISK_ASSESSED: "risk_assessed",
-  POLICY_DECIDED: "policy_decided",
-  APPROVAL_REQUESTED: "approval_requested",
-  PROVIDER_ATTEMPTED: "provider_attempted",
-  COMMITTED: "committed",
-  BLOCKED: "blocked",
+  RECEIVED: "memproof.pipeline.received",
+  RISK_ASSESSED: "memproof.pipeline.risk_assessed",
+  POLICY_DECIDED: "memproof.pipeline.policy_decided",
+  APPROVAL_REQUESTED: "memproof.pipeline.approval_requested",
+  PROVIDER_ATTEMPTED: "memproof.pipeline.provider_attempted",
+  COMMITTED: "memproof.pipeline.committed",
+  BLOCKED: "memproof.pipeline.blocked",
 } as const;
 
 export type EventType = (typeof EventType)[keyof typeof EventType];
@@ -247,20 +247,6 @@ export interface OperationStatusResponse {
   riskAssessment?: RiskAssessment;
   createdAt?: Date;
   updatedAt?: Date;
-}
-
-/**
- * An immutable lifecycle event.
- */
-export interface OperationEvent {
-  eventId: string;
-  schemaVersion: string;
-  operationId: string;
-  eventType: EventType;
-  timestamp: Date;
-  tenantId?: string;
-  projectId?: string;
-  payload?: Record<string, unknown>;
 }
 
 // ---------------------------------------------------------------------------

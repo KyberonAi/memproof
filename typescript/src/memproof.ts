@@ -1,8 +1,8 @@
 /**
  * Memproof — the user-facing entry point for the memory control library.
  *
- * Full parity with the Python Memproof class: adapter factory, SQLite ledger,
- * event signing, async event pipeline, all adapter backends.
+ * Full parity with the Python Memproof class: adapter factory, Trailproof
+ * audit trail, all adapter backends.
  *
  * @example
  * ```ts
@@ -28,9 +28,8 @@ import type { MemoryAdapter } from "./adapters/base.js";
 import { ApprovalBroker } from "./approval/broker.js";
 import type { MemproofConfig } from "./config.js";
 import { loadConfig } from "./config.js";
-import { AsyncEventPipeline } from "./events/async-pipeline.js";
-import { EventLedger } from "./events/ledger.js";
-import { EventSigner } from "./events/signer.js";
+import { Trailproof } from "@kyberonai/trailproof";
+import type { VerifyResult, QueryResult } from "@kyberonai/trailproof";
 import { IdempotencyStore } from "./idempotency.js";
 import { Orchestrator } from "./orchestrator/pipeline.js";
 import { PolicyEngine, loadPolicy } from "./policy/engine.js";
@@ -45,8 +44,6 @@ import type {
   OperationStatusResponse,
 } from "./types.js";
 import { ActorType } from "./types.js";
-
-declare const require: NodeRequire | undefined;
 
 // ---------------------------------------------------------------------------
 // Auth hook types
@@ -89,32 +86,15 @@ function createAdapter(config: MemproofConfig): MemoryAdapter {
 }
 
 // ---------------------------------------------------------------------------
-// Event ledger factory (mirrors Python _create_event_ledger)
+// Trailproof factory
 // ---------------------------------------------------------------------------
 
-function createEventLedger(config: MemproofConfig): EventLedger | any {
-  let signer: EventSigner | undefined;
-  if (config.eventSigningEnabled && config.eventSigningKey) {
-    signer = new EventSigner(config.eventSigningKey);
-  }
-
-  if (config.eventStore === "sqlite") {
-    // Lazy import to avoid hard dependency on better-sqlite3
-    try {
-      if (typeof require === "function") {
-        const { SqliteEventLedger } = require("./events/sqlite-ledger.js");
-        return new SqliteEventLedger({
-          schemaVersion: config.eventSchemaVersion,
-          dbPath: config.eventDbPath,
-          signer,
-        });
-      }
-    } catch {
-      // Fall back to in-memory if better-sqlite3 not available
-    }
-  }
-
-  return new EventLedger(config.eventSchemaVersion);
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+function createTrailproof(config: MemproofConfig): any {
+  const opts: Record<string, unknown> = { store: config.trailStore };
+  if (config.trailStorePath) opts.path = config.trailStorePath;
+  if (config.trailSigningKey) opts.signingKey = config.trailSigningKey;
+  return new Trailproof(opts);
 }
 
 // ---------------------------------------------------------------------------
@@ -136,25 +116,21 @@ export interface MemproofOptions {
   attestaUrl?: string;
   /** Attesta API token. */
   attestaToken?: string;
-  /** Event store: "memory" or "sqlite". */
-  eventStore?: string;
-  /** Path for SQLite event database. */
-  eventDbPath?: string;
-  /** Enable HMAC-SHA256 event signing. */
-  eventSigningEnabled?: boolean;
-  /** Secret key for event signing. */
-  eventSigningKey?: string;
-  /** Enable async event pipeline. */
-  asyncEvents?: boolean;
+  /** Trailproof store type: "memory" or "jsonl". */
+  trailStore?: string;
+  /** Path for JSONL trail store. */
+  trailStorePath?: string;
+  /** HMAC signing key for Trailproof events. */
+  trailSigningKey?: string;
   /** Pluggable auth hook for caller validation. */
   authHook?: AuthHook;
 }
 
 export class Memproof {
   private readonly orchestrator: Orchestrator;
-  private readonly _eventLedger: EventLedger | any;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private readonly _trailproof: any;
   private readonly _config: MemproofConfig;
-  private _asyncPipeline?: AsyncEventPipeline;
   private readonly _authHook?: AuthHook;
 
   constructor(options: MemproofOptions = {}) {
@@ -164,11 +140,9 @@ export class Memproof {
       attestaEnabled: options.attestaEnabled,
       attestaUrl: options.attestaUrl,
       attestaToken: options.attestaToken,
-      eventStore: options.eventStore,
-      eventDbPath: options.eventDbPath,
-      eventSigningEnabled: options.eventSigningEnabled,
-      eventSigningKey: options.eventSigningKey,
-      asyncEvents: options.asyncEvents,
+      trailStore: options.trailStore,
+      trailStorePath: options.trailStorePath,
+      trailSigningKey: options.trailSigningKey,
       ...options.config,
     });
 
@@ -181,7 +155,7 @@ export class Memproof {
     );
     const riskEngine = new RiskEngine(policyConfig.riskThresholds);
     const policyEngine = new PolicyEngine(policyConfig);
-    const eventLedger = createEventLedger(this._config);
+    const trailproof = createTrailproof(this._config);
     const quarantineStore = new QuarantineStore();
     const approvalBroker = new ApprovalBroker({
       attestaUrl: this._config.attestaUrl,
@@ -191,47 +165,33 @@ export class Memproof {
     const idempotencyStore = new IdempotencyStore();
     const adapter = createAdapter(this._config);
 
-    // Optionally wrap ledger with async pipeline
-    let activeLedger = eventLedger;
-    if (this._config.asyncEvents) {
-      this._asyncPipeline = new AsyncEventPipeline(eventLedger, {
-        flushInterval: this._config.asyncEventsFlushInterval * 1000, // seconds → ms
-      });
-      activeLedger = this._asyncPipeline as any;
-    }
-
     this.orchestrator = new Orchestrator({
       adapter,
       riskEngine,
       policyEngine,
-      eventLedger: activeLedger,
+      trailproof,
       quarantineStore,
       approvalBroker,
       idempotencyStore,
     });
 
-    this._eventLedger = activeLedger;
+    this._trailproof = trailproof;
   }
 
-  // -- Lifecycle -------------------------------------------------------------
+  // -- Audit trail -----------------------------------------------------------
 
   /**
-   * Start background tasks (async event pipeline).
-   * Call this if asyncEvents is enabled.
+   * Verify the integrity of the audit trail hash chain.
    */
-  start(): void {
-    if (this._asyncPipeline) {
-      this._asyncPipeline.start();
-    }
+  verifyAuditTrail(): VerifyResult {
+    return this._trailproof.verify();
   }
 
   /**
-   * Stop background tasks. Call this on shutdown if asyncEvents is enabled.
+   * Query the audit trail for events matching the given criteria.
    */
-  stop(): void {
-    if (this._asyncPipeline) {
-      this._asyncPipeline.stop();
-    }
+  queryAuditTrail(options?: Record<string, unknown>): QueryResult {
+    return this._trailproof.query(options ?? {});
   }
 
   // -- Public API -----------------------------------------------------------

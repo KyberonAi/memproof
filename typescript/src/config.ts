@@ -14,16 +14,10 @@ export interface MemproofConfig {
   attestaEnabled: boolean;
   attestaUrl: string;
   attestaToken: string;
-  // Event ledger
-  eventSchemaVersion: string;
-  eventStore: string; // "memory" or "sqlite"
-  eventDbPath: string;
-  // Event signing for tamper evidence
-  eventSigningEnabled: boolean;
-  eventSigningKey: string;
-  // Async event pipeline
-  asyncEvents: boolean;
-  asyncEventsFlushInterval: number; // seconds
+  // Trailproof audit trail
+  trailStore: string;
+  trailStorePath: string;
+  trailSigningKey: string;
   // Adapter backend settings
   langgraphUrl: string;
   langgraphApiKey: string;
@@ -53,22 +47,9 @@ export function loadConfig(
       (env.MEMPROOF_ATTESTA_ENABLED ?? "false").toLowerCase() === "true",
     attestaUrl: overrides.attestaUrl ?? env.MEMPROOF_ATTESTA_URL ?? "",
     attestaToken: overrides.attestaToken ?? env.MEMPROOF_ATTESTA_TOKEN ?? "",
-    eventSchemaVersion:
-      overrides.eventSchemaVersion ??
-      env.MEMPROOF_EVENT_SCHEMA_VERSION ??
-      "1.0.0",
-    eventStore: overrides.eventStore ?? env.MEMPROOF_EVENT_STORE ?? "memory",
-    eventDbPath: overrides.eventDbPath ?? env.MEMPROOF_EVENT_DB_PATH ?? "memproof_events.db",
-    eventSigningEnabled:
-      overrides.eventSigningEnabled ??
-      (env.MEMPROOF_EVENT_SIGNING_ENABLED ?? "false").toLowerCase() === "true",
-    eventSigningKey: overrides.eventSigningKey ?? env.MEMPROOF_EVENT_SIGNING_KEY ?? "",
-    asyncEvents:
-      overrides.asyncEvents ??
-      (env.MEMPROOF_ASYNC_EVENTS ?? "false").toLowerCase() === "true",
-    asyncEventsFlushInterval:
-      overrides.asyncEventsFlushInterval ??
-      parseFloat(env.MEMPROOF_ASYNC_EVENTS_FLUSH_INTERVAL ?? "0.5"),
+    trailStore: overrides.trailStore ?? env.MEMPROOF_TRAIL_STORE ?? "memory",
+    trailStorePath: overrides.trailStorePath ?? env.MEMPROOF_TRAIL_STORE_PATH ?? "",
+    trailSigningKey: overrides.trailSigningKey ?? env.MEMPROOF_TRAIL_SIGNING_KEY ?? "",
     langgraphUrl: overrides.langgraphUrl ?? env.MEMPROOF_LANGGRAPH_URL ?? "",
     langgraphApiKey:
       overrides.langgraphApiKey ?? env.MEMPROOF_LANGGRAPH_API_KEY ?? "",

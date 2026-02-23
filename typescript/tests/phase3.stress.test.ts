@@ -1,16 +1,14 @@
 /**
- * Phase 3 stress tests for event pipeline and adapter throughput.
+ * Phase 3 stress tests for Trailproof event pipeline and adapter throughput.
  */
 
 import { performance } from "node:perf_hooks";
 import { jest } from "@jest/globals";
 import {
-  AsyncEventPipeline,
-  EventLedger,
-  EventType,
   InMemoryAdapter,
 } from "../src/index.js";
 import type { MemoryRecord } from "../src/index.js";
+import { Trailproof } from "@kyberonai/trailproof";
 
 function makeMemory(id: string, content: string): MemoryRecord {
   return {
@@ -31,26 +29,26 @@ function makeMemory(id: string, content: string): MemoryRecord {
 describe("Phase 3 Stress", () => {
   jest.setTimeout(30000);
 
-  test("async event pipeline drains high-volume queue without loss", () => {
+  test("trailproof handles high-volume event emission", () => {
     const total = 2000;
-    const ledger = new EventLedger("1.0.0");
-    const pipeline = new AsyncEventPipeline(ledger, {
-      maxBatchSize: total,
-      maxQueueSize: total,
-      flushInterval: 10,
-    });
+    const tp = new Trailproof({ store: "memory" });
 
     for (let i = 0; i < total; i++) {
-      pipeline.emitAsync(`op-stress-${i}`, EventType.RECEIVED, {
+      tp.emit({
+        eventType: "memproof.pipeline.received",
+        actorId: "agent-stress",
         tenantId: "tenant-stress",
-        projectId: "project-stress",
-        agentId: "agent-stress",
+        payload: { operation_id: `op-stress-${i}` },
+        traceId: `op-stress-${i}`,
       });
     }
-    pipeline.stop();
 
-    const { events } = ledger.query({ limit: total + 10 });
-    expect(events).toHaveLength(total);
+    const result = tp.query({ limit: total + 10 });
+    expect(result.events).toHaveLength(total);
+
+    const verification = tp.verify();
+    expect(verification.intact).toBe(true);
+    expect(verification.total).toBe(total);
   });
 
   test("in-memory adapter handles bulk CRUD load", async () => {

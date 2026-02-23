@@ -17,7 +17,6 @@ import {
   ProviderUnavailableError,
   QuarantinedError,
 } from "../errors.js";
-import type { EventLedger } from "../events/ledger.js";
 import type { IdempotencyStore } from "../idempotency.js";
 import type { PolicyEngine } from "../policy/engine.js";
 import type { QuarantineStore } from "../quarantine/store.js";
@@ -86,7 +85,8 @@ export class Orchestrator {
   private readonly adapter: MemoryAdapter;
   private readonly riskEngine: RiskEngine;
   private readonly policyEngine: PolicyEngine;
-  private readonly eventLedger: EventLedger;
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  private readonly trailproof: any;
   private readonly quarantineStore: QuarantineStore;
   private readonly approvalBroker: ApprovalBroker;
   private readonly idempotencyStore: IdempotencyStore;
@@ -97,7 +97,8 @@ export class Orchestrator {
     adapter: MemoryAdapter;
     riskEngine: RiskEngine;
     policyEngine: PolicyEngine;
-    eventLedger: EventLedger;
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    trailproof: any;
     quarantineStore: QuarantineStore;
     approvalBroker: ApprovalBroker;
     idempotencyStore: IdempotencyStore;
@@ -105,10 +106,48 @@ export class Orchestrator {
     this.adapter = deps.adapter;
     this.riskEngine = deps.riskEngine;
     this.policyEngine = deps.policyEngine;
-    this.eventLedger = deps.eventLedger;
+    this.trailproof = deps.trailproof;
     this.quarantineStore = deps.quarantineStore;
     this.approvalBroker = deps.approvalBroker;
     this.idempotencyStore = deps.idempotencyStore;
+  }
+
+  // -----------------------------------------------------------------------
+  // Trailproof event emission
+  // -----------------------------------------------------------------------
+
+  private _emit(
+    eventType: EventType,
+    scope: MemoryScope | undefined,
+    context: OperationContext | undefined,
+    operationId: string,
+    operationType?: string,
+    extraPayload?: Record<string, unknown>,
+  ): void {
+    const payload: Record<string, unknown> = {
+      operation_id: operationId,
+      schema_version: "1.0.0",
+    };
+    if (scope) {
+      payload.project_id = scope.projectId;
+    }
+    if (operationType) {
+      payload.operation_type = operationType;
+    }
+    if (extraPayload) {
+      Object.assign(payload, extraPayload);
+    }
+
+    const actorId = context?.actorId ?? "system";
+    const tenantId = scope?.tenantId || "default";
+
+    this.trailproof.emit({
+      eventType: eventType,
+      actorId,
+      tenantId,
+      payload,
+      traceId: operationId,
+    });
   }
 
   // -----------------------------------------------------------------------
@@ -143,7 +182,7 @@ export class Orchestrator {
     const operationId = `op-${randomUUID().replace(/-/g, "").slice(0, 16)}`;
 
     // Stage 1: Received
-    this.eventLedger.emit(operationId, EventType.RECEIVED, request.scope);
+    this._emit(EventType.RECEIVED, request.scope, request.context, operationId, "remember");
 
     // Stage 2: Risk assessment
     const risk = this.riskEngine.assess(
@@ -153,7 +192,7 @@ export class Orchestrator {
       request.context,
     );
     const contentFlags = this.riskEngine.assessContentFlags(request.content);
-    this.eventLedger.emit(operationId, EventType.RISK_ASSESSED, request.scope, {
+    this._emit(EventType.RISK_ASSESSED, request.scope, request.context, operationId, "remember", {
       score: risk.score,
       level: risk.level,
     });
@@ -167,10 +206,12 @@ export class Orchestrator {
       contentFlags,
       request.content.length,
     );
-    this.eventLedger.emit(
-      operationId,
+    this._emit(
       EventType.POLICY_DECIDED,
       request.scope,
+      request.context,
+      operationId,
+      "remember",
       { action: decision.action, reason_codes: decision.reasonCodes },
     );
 
@@ -186,7 +227,7 @@ export class Orchestrator {
         storageBody,
         request.scope,
       );
-      this.eventLedger.emit(operationId, EventType.BLOCKED, request.scope);
+      this._emit(EventType.BLOCKED, request.scope, request.context, operationId, "remember");
       throw new PolicyDeniedError(undefined, {
         rule_id: decision.matchedRuleIds?.[0] ?? "",
         operation_id: operationId,
@@ -205,7 +246,7 @@ export class Orchestrator {
         storageBody,
         request.scope,
       );
-      this.eventLedger.emit(operationId, EventType.BLOCKED, request.scope);
+      this._emit(EventType.BLOCKED, request.scope, request.context, operationId, "remember");
       throw new QuarantinedError(undefined, {
         operation_id: operationId,
         reason_codes: decision.reasonCodes,
@@ -221,10 +262,12 @@ export class Orchestrator {
         risk,
         redactedContent,
       );
-      this.eventLedger.emit(
-        operationId,
+      this._emit(
         EventType.APPROVAL_REQUESTED,
         request.scope,
+        request.context,
+        operationId,
+        "remember",
       );
 
       if (result === undefined) {
@@ -260,7 +303,7 @@ export class Orchestrator {
           undefined,
           request.scope,
         );
-        this.eventLedger.emit(operationId, EventType.BLOCKED, request.scope);
+        this._emit(EventType.BLOCKED, request.scope, request.context, operationId, "remember");
         throw new ApprovalDeniedError(undefined, {
           operation_id: operationId,
         });
@@ -281,10 +324,12 @@ export class Orchestrator {
       updatedAt: now,
     };
 
-    this.eventLedger.emit(
-      operationId,
+    this._emit(
       EventType.PROVIDER_ATTEMPTED,
       request.scope,
+      request.context,
+      operationId,
+      "remember",
     );
 
     let stored: MemoryRecord;
@@ -306,7 +351,7 @@ export class Orchestrator {
     }
 
     // Stage 6: Committed
-    this.eventLedger.emit(operationId, EventType.COMMITTED, request.scope);
+    this._emit(EventType.COMMITTED, request.scope, request.context, operationId, "remember");
     this.storeOperation(
       operationId,
       OperationType.REMEMBER,
@@ -358,7 +403,7 @@ export class Orchestrator {
     const redactedBody: Record<string, unknown> =
       request.content != null ? { ...body, content: redactedContent } : body;
 
-    this.eventLedger.emit(operationId, EventType.RECEIVED, useScope);
+    this._emit(EventType.RECEIVED, useScope, request.context, operationId, "update");
 
     const risk = this.riskEngine.assess(
       OperationType.UPDATE,
@@ -367,7 +412,7 @@ export class Orchestrator {
       request.context,
     );
     const contentFlags = this.riskEngine.assessContentFlags(content);
-    this.eventLedger.emit(operationId, EventType.RISK_ASSESSED, useScope, {
+    this._emit(EventType.RISK_ASSESSED, useScope, request.context, operationId, "update", {
       score: risk.score,
       level: risk.level,
     });
@@ -380,8 +425,9 @@ export class Orchestrator {
       contentFlags,
       content.length,
     );
-    this.eventLedger.emit(operationId, EventType.POLICY_DECIDED, useScope, {
+    this._emit(EventType.POLICY_DECIDED, useScope, request.context, operationId, "update", {
       action: decision.action,
+      reason_codes: decision.reasonCodes,
     });
 
     if (decision.action === DecisionAction.DENY) {
@@ -395,7 +441,7 @@ export class Orchestrator {
         undefined,
         useScope,
       );
-      this.eventLedger.emit(operationId, EventType.BLOCKED, useScope);
+      this._emit(EventType.BLOCKED, useScope, request.context, operationId, "update");
       throw new PolicyDeniedError(undefined, { operation_id: operationId });
     }
 
@@ -411,7 +457,7 @@ export class Orchestrator {
         undefined,
         useScope,
       );
-      this.eventLedger.emit(operationId, EventType.BLOCKED, useScope);
+      this._emit(EventType.BLOCKED, useScope, request.context, operationId, "update");
       throw new QuarantinedError(undefined, { operation_id: operationId });
     }
 
@@ -419,7 +465,7 @@ export class Orchestrator {
       const result = await this.approvalBroker.requestApproval(
         operationId, OperationType.UPDATE, useScope, request.context, risk, redactedContent,
       );
-      this.eventLedger.emit(operationId, EventType.APPROVAL_REQUESTED, useScope);
+      this._emit(EventType.APPROVAL_REQUESTED, useScope, request.context, operationId, "update");
       if (result === undefined) {
         this.storeOperation(
           operationId,
@@ -448,12 +494,12 @@ export class Orchestrator {
           undefined,
           useScope,
         );
-        this.eventLedger.emit(operationId, EventType.BLOCKED, useScope);
+        this._emit(EventType.BLOCKED, useScope, request.context, operationId, "update");
         throw new ApprovalDeniedError(undefined, { operation_id: operationId });
       }
     }
 
-    this.eventLedger.emit(operationId, EventType.PROVIDER_ATTEMPTED, useScope);
+    this._emit(EventType.PROVIDER_ATTEMPTED, useScope, request.context, operationId, "update");
     let updated: MemoryRecord;
     try {
       const patch: Record<string, unknown> = {};
@@ -470,7 +516,7 @@ export class Orchestrator {
       throw err;
     }
 
-    this.eventLedger.emit(operationId, EventType.COMMITTED, useScope);
+    this._emit(EventType.COMMITTED, useScope, request.context, operationId, "update");
     this.storeOperation(
       operationId,
       OperationType.UPDATE,
@@ -513,16 +559,19 @@ export class Orchestrator {
     const useScope = scope ?? existing.scope;
     const [redactedExistingContent] = this.redactor.redact(existing.content);
 
-    this.eventLedger.emit(operationId, EventType.RECEIVED, useScope);
+    this._emit(EventType.RECEIVED, useScope, context, operationId, "forget");
 
     const risk = this.riskEngine.assess(OperationType.FORGET, existing.content, useScope, context);
     const contentFlags = this.riskEngine.assessContentFlags(existing.content);
-    this.eventLedger.emit(operationId, EventType.RISK_ASSESSED, useScope, { score: risk.score, level: risk.level });
+    this._emit(EventType.RISK_ASSESSED, useScope, context, operationId, "forget", { score: risk.score, level: risk.level });
 
     const decision = this.policyEngine.evaluate(
       OperationType.FORGET, risk, useScope, context, contentFlags, existing.content.length,
     );
-    this.eventLedger.emit(operationId, EventType.POLICY_DECIDED, useScope, { action: decision.action });
+    this._emit(EventType.POLICY_DECIDED, useScope, context, operationId, "forget", {
+      action: decision.action,
+      reason_codes: decision.reasonCodes,
+    });
 
     if (decision.action === DecisionAction.DENY) {
       this.storeOperation(
@@ -535,7 +584,7 @@ export class Orchestrator {
         undefined,
         useScope,
       );
-      this.eventLedger.emit(operationId, EventType.BLOCKED, useScope);
+      this._emit(EventType.BLOCKED, useScope, context, operationId, "forget");
       throw new PolicyDeniedError(undefined, { operation_id: operationId });
     }
 
@@ -551,7 +600,7 @@ export class Orchestrator {
         undefined,
         useScope,
       );
-      this.eventLedger.emit(operationId, EventType.BLOCKED, useScope);
+      this._emit(EventType.BLOCKED, useScope, context, operationId, "forget");
       throw new QuarantinedError(undefined, { operation_id: operationId });
     }
 
@@ -564,7 +613,7 @@ export class Orchestrator {
         risk,
         redactedExistingContent,
       );
-      this.eventLedger.emit(operationId, EventType.APPROVAL_REQUESTED, useScope);
+      this._emit(EventType.APPROVAL_REQUESTED, useScope, context, operationId, "forget");
       if (result === undefined) {
         this.storeOperation(
           operationId,
@@ -595,12 +644,12 @@ export class Orchestrator {
           undefined,
           useScope,
         );
-        this.eventLedger.emit(operationId, EventType.BLOCKED, useScope);
+        this._emit(EventType.BLOCKED, useScope, context, operationId, "forget");
         throw new ApprovalDeniedError(undefined, { operation_id: operationId });
       }
     }
 
-    this.eventLedger.emit(operationId, EventType.PROVIDER_ATTEMPTED, useScope);
+    this._emit(EventType.PROVIDER_ATTEMPTED, useScope, context, operationId, "forget");
     try {
       await this.adapter.deleteMemory(memoryId);
     } catch (err) {
@@ -611,7 +660,7 @@ export class Orchestrator {
       throw err;
     }
 
-    this.eventLedger.emit(operationId, EventType.COMMITTED, useScope);
+    this._emit(EventType.COMMITTED, useScope, context, operationId, "forget");
     this.storeOperation(
       operationId,
       OperationType.FORGET,
@@ -646,7 +695,7 @@ export class Orchestrator {
     request: MemorySearchRequest,
   ): Promise<MemorySearchResponse> {
     const operationId = `op-${randomUUID().replace(/-/g, "").slice(0, 16)}`;
-    this.eventLedger.emit(operationId, EventType.RECEIVED, request.scope);
+    this._emit(EventType.RECEIVED, request.scope, request.context, operationId, "search");
 
     const risk = this.riskEngine.assess(
       OperationType.SEARCH,
@@ -654,7 +703,7 @@ export class Orchestrator {
       request.scope,
       request.context,
     );
-    this.eventLedger.emit(operationId, EventType.RISK_ASSESSED, request.scope, {
+    this._emit(EventType.RISK_ASSESSED, request.scope, request.context, operationId, "search", {
       score: risk.score,
       level: risk.level,
     });
@@ -668,19 +717,22 @@ export class Orchestrator {
       contentFlags,
       request.query.length,
     );
-    this.eventLedger.emit(operationId, EventType.POLICY_DECIDED, request.scope, {
+    this._emit(EventType.POLICY_DECIDED, request.scope, request.context, operationId, "search", {
       action: decision.action,
+      reason_codes: decision.reasonCodes,
     });
 
     if (decision.action === DecisionAction.DENY) {
-      this.eventLedger.emit(operationId, EventType.BLOCKED, request.scope);
+      this._emit(EventType.BLOCKED, request.scope, request.context, operationId, "search");
       throw new PolicyDeniedError(undefined, { operation_id: operationId });
     }
 
-    this.eventLedger.emit(
-      operationId,
+    this._emit(
       EventType.PROVIDER_ATTEMPTED,
       request.scope,
+      request.context,
+      operationId,
+      "search",
     );
     let hits;
     try {
@@ -697,7 +749,7 @@ export class Orchestrator {
       throw err;
     }
 
-    this.eventLedger.emit(operationId, EventType.COMMITTED, request.scope);
+    this._emit(EventType.COMMITTED, request.scope, request.context, operationId, "search");
     return { hits };
   }
 
@@ -768,7 +820,7 @@ export class Orchestrator {
 
     op.status = OperationStatus.COMMITTED;
     op.updatedAt = new Date();
-    this.eventLedger.emit(operationId, EventType.COMMITTED, op.scope, {
+    this._emit(EventType.COMMITTED, op.scope, undefined, operationId, undefined, {
       approval: {
         actor_id: actorId,
         notes: notes ?? null,
@@ -804,7 +856,7 @@ export class Orchestrator {
     this.approvalBroker.resolveManual(operationId, false, actorId, notes);
     op.status = OperationStatus.BLOCKED;
     op.updatedAt = new Date();
-    this.eventLedger.emit(operationId, EventType.BLOCKED, op.scope, {
+    this._emit(EventType.BLOCKED, op.scope, undefined, operationId, undefined, {
       approval: {
         actor_id: actorId,
         notes: notes ?? null,

@@ -17,7 +17,6 @@ import {
   PolicyEngine,
   loadPolicy,
   InMemoryAdapter,
-  EventLedger,
   ApprovalBroker,
   QuarantineStore,
   IdempotencyStore,
@@ -86,6 +85,10 @@ describe("AT-001: Create Memory — Allow Path", () => {
     expect(result.memory!.content).toBe("User prefers dark mode");
     expect(result.decision.action).toBe(DecisionAction.ALLOW);
     expect(result.riskAssessment).toBeDefined();
+
+    // Verify audit trail
+    const trail = mp.queryAuditTrail({ traceId: result.operationId });
+    expect(trail.events.length).toBeGreaterThan(0);
   });
 });
 
@@ -464,28 +467,3 @@ describe("InMemoryAdapter", () => {
   });
 });
 
-// ---------------------------------------------------------------------------
-// Event Ledger Tests
-// ---------------------------------------------------------------------------
-
-describe("EventLedger", () => {
-  test("emit creates events with schema version", () => {
-    const ledger = new EventLedger("1.0.0");
-    const event = ledger.emit("op-1", EventType.RECEIVED, scope());
-
-    expect(event.eventId).toMatch(/^evt-/);
-    expect(event.schemaVersion).toBe("1.0.0");
-    expect(event.operationId).toBe("op-1");
-    expect(event.eventType).toBe(EventType.RECEIVED);
-  });
-
-  test("query filters by operation ID", () => {
-    const ledger = new EventLedger();
-    ledger.emit("op-1", EventType.RECEIVED, scope());
-    ledger.emit("op-2", EventType.RECEIVED, scope());
-    ledger.emit("op-1", EventType.COMMITTED, scope());
-
-    const { events } = ledger.query({ operationId: "op-1" });
-    expect(events.length).toBe(2);
-  });
-});

@@ -46,8 +46,9 @@
     "policy",
     "approval"
   ],
-  "license": "MIT",
+  "license": "Apache-2.0",
   "dependencies": {
+    "@kyberonai/trailproof": "^0.1.0",
     "js-yaml": "^4.1.0"
   },
   "devDependencies": {

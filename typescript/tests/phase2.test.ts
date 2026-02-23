@@ -1,9 +1,8 @@
 /**
  * Phase 2 tests for Memproof TypeScript SDK.
  *
- * Tests: EventSigner, AsyncEventPipeline, ContentRedactor,
- * Mem0Adapter, LangGraphAdapter, OpenAISessionsAdapter, MCPMemoryAdapter,
- * PolicyWatcher.
+ * Tests: ContentRedactor, Mem0Adapter, LangGraphAdapter,
+ * OpenAISessionsAdapter, MCPMemoryAdapter, PolicyWatcher.
  */
 
 import { fileURLToPath } from "node:url";
@@ -15,9 +14,6 @@ const __dirname = dirname(__filename);
 
 // ---- Imports --------------------------------------------------------------
 
-import { EventSigner } from "../src/events/signer.js";
-import { EventLedger } from "../src/events/ledger.js";
-import { AsyncEventPipeline } from "../src/events/async-pipeline.js";
 import { ContentRedactor } from "../src/redaction.js";
 import { Mem0Adapter } from "../src/adapters/mem0.js";
 import { LangGraphAdapter } from "../src/adapters/langgraph.js";
@@ -25,7 +21,6 @@ import { OpenAISessionsAdapter } from "../src/adapters/openai-sessions.js";
 import { MCPMemoryAdapter } from "../src/adapters/mcp-memory.js";
 import { PolicyEngine, PolicyConfig, loadPolicy } from "../src/policy/engine.js";
 import { PolicyWatcher } from "../src/policy/hot-reload.js";
-import { EventType } from "../src/types.js";
 import type { MemoryRecord } from "../src/types.js";
 
 // ---- Test helpers ---------------------------------------------------------
@@ -43,135 +38,6 @@ function makeMemory(id: string, content = "test content"): MemoryRecord {
     updatedAt: new Date(),
   };
 }
-
-// ===========================================================================
-// EventSigner
-// ===========================================================================
-
-describe("EventSigner", () => {
-  const signer = new EventSigner("test-secret-key-12345");
-
-  test("sign produces hmac-sha256 prefixed signature", () => {
-    const data = { eventId: "evt-1", operationId: "op-1", eventType: "received" };
-    const sig = signer.sign(data);
-    expect(sig).toMatch(/^hmac-sha256:[a-f0-9]{64}$/);
-  });
-
-  test("verify returns true for valid signature", () => {
-    const data = { eventId: "evt-1", operationId: "op-1", eventType: "received" };
-    const sig = signer.sign(data);
-    expect(signer.verify(data, sig)).toBe(true);
-  });
-
-  test("verify returns false for tampered data", () => {
-    const data = { eventId: "evt-1", operationId: "op-1", eventType: "received" };
-    const sig = signer.sign(data);
-    const tampered = { ...data, operationId: "op-HACKED" };
-    expect(signer.verify(tampered, sig)).toBe(false);
-  });
-
-  test("verify returns false for nested tampering", () => {
-    const data = {
-      eventId: "evt-1",
-      payload: {
-        scope: { tenant: "t1", project: "p1" },
-      },
-    };
-    const sig = signer.sign(data);
-    const tampered = {
-      eventId: "evt-1",
-      payload: {
-        scope: { tenant: "t1", project: "p2" },
-      },
-    };
-    expect(signer.verify(tampered, sig)).toBe(false);
-  });
-
-  test("verify returns false for invalid format", () => {
-    const data = { eventId: "evt-1" };
-    expect(signer.verify(data, "invalid-no-colon")).toBe(false);
-    expect(signer.verify(data, "wrong-algo:abcdef")).toBe(false);
-  });
-
-  test("different keys produce different signatures", () => {
-    const signer2 = new EventSigner("different-key");
-    const data = { foo: "bar" };
-    expect(signer.sign(data)).not.toBe(signer2.sign(data));
-  });
-
-  test("constructor throws on empty key", () => {
-    expect(() => new EventSigner("")).toThrow();
-  });
-});
-
-// ===========================================================================
-// AsyncEventPipeline
-// ===========================================================================
-
-describe("AsyncEventPipeline", () => {
-  test("emit delegates to underlying ledger synchronously", () => {
-    const ledger = new EventLedger("1.0.0");
-    const pipeline = new AsyncEventPipeline(ledger);
-
-    const event = pipeline.emit("op-1", EventType.RECEIVED, {
-      tenantId: "t1",
-      projectId: "p1",
-      agentId: "a1",
-    });
-
-    expect(event.eventType).toBe("received");
-    expect(pipeline.getEventsForOperation("op-1")).toHaveLength(1);
-  });
-
-  test("emitAsync queues events for background processing", () => {
-    const ledger = new EventLedger("1.0.0");
-    const pipeline = new AsyncEventPipeline(ledger, { flushInterval: 50 });
-
-    pipeline.emitAsync("op-async", EventType.RECEIVED, {
-      tenantId: "t1",
-      projectId: "p1",
-      agentId: "a1",
-    });
-
-    // Not yet flushed
-    expect(ledger.getEventsForOperation("op-async")).toHaveLength(0);
-  });
-
-  test("start and stop lifecycle", () => {
-    const ledger = new EventLedger("1.0.0");
-    const pipeline = new AsyncEventPipeline(ledger, { flushInterval: 10 });
-
-    pipeline.start();
-
-    pipeline.emitAsync("op-bg", EventType.COMMITTED, {
-      tenantId: "t1",
-      projectId: "p1",
-      agentId: "a1",
-    });
-
-    // Stop flushes remaining events
-    pipeline.stop();
-    expect(ledger.getEventsForOperation("op-bg")).toHaveLength(1);
-  });
-
-  test("drops events when queue is full", () => {
-    const ledger = new EventLedger("1.0.0");
-    const pipeline = new AsyncEventPipeline(ledger, { maxQueueSize: 2 });
-
-    for (let i = 0; i < 5; i++) {
-      pipeline.emitAsync(`op-${i}`, EventType.RECEIVED, {
-        tenantId: "t1",
-        projectId: "p1",
-        agentId: "a1",
-      });
-    }
-
-    pipeline.stop(); // Flush
-    // Only 2 should have been queued (maxQueueSize=2)
-    const allEvents = ledger.query({}).events;
-    expect(allEvents.length).toBe(2);
-  });
-});
 
 // ===========================================================================
 // ContentRedactor
