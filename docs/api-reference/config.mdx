@@ -22,13 +22,9 @@ class MemproofConfig(BaseModel):
     attesta_enabled: bool = False
     attesta_url: str = ""
     attesta_token: str = ""
-    event_schema_version: str = "1.0.0"
-    event_store: str = "memory"
-    event_db_path: str = "memproof_events.db"
-    event_signing_enabled: bool = False
-    event_signing_key: str = ""
-    async_events: bool = False
-    async_events_flush_interval: float = 0.5
+    trail_store: str = "memory"
+    trail_store_path: str | None = None
+    trail_signing_key: str | None = None
     langgraph_url: str = ""
     langgraph_api_key: str = ""
     openai_api_key: str = ""
@@ -72,49 +68,25 @@ These fields configure the external Attesta approval service, which handles huma
   Bearer token for authenticating requests to the Attesta service. Only used when `attesta_enabled=True`.
 </ParamField>
 
-#### Event Ledger
+#### Trailproof Audit Trail
 
-These fields control the immutable event ledger that records every step of every memory operation for auditing and compliance.
+These fields configure the [Trailproof](https://trailproof.kyberon.dev/docs/introduction)-powered audit trail that records every step of every memory operation for auditing and compliance. Trailproof provides SHA-256 hash chains, HMAC signing, and tamper detection.
 
-<ParamField path="event_schema_version" type="str" default='"1.0.0"'>
-  Schema version written into every `OperationEvent`. Use this to track event format changes across deployments.
-</ParamField>
-
-<ParamField path="event_store" type="str" default='"memory"'>
-  Event ledger backend.
+<ParamField path="trail_store" type="str" default='"memory"'>
+  Trailproof audit trail storage backend.
 
   | Value | Backend |
   |---|---|
-  | `"memory"` | In-memory event store. Events are lost on process exit. Suitable for testing. |
-  | `"sqlite"` | SQLite-backed persistent store. Events survive process restarts. |
+  | `"memory"` | In-memory store. Events are lost on process exit. Suitable for testing. |
+  | `"jsonl"` | JSONL file-backed persistent store. Events are appended to a JSON Lines file on disk. |
 </ParamField>
 
-<ParamField path="event_db_path" type="str" default='"memproof_events.db"'>
-  File path for the SQLite event database. Only used when `event_store="sqlite"`. The file is created automatically if it does not exist.
+<ParamField path="trail_store_path" type="str | None" default="None">
+  File path for the JSONL trail store. Required when `trail_store="jsonl"`. The file is created automatically if it does not exist.
 </ParamField>
 
-#### Event Signing
-
-Event signing provides tamper evidence by computing an HMAC signature over each event record before it is persisted.
-
-<ParamField path="event_signing_enabled" type="bool" default="False">
-  Enable HMAC signing of event records. When enabled, each event stored in the ledger includes a cryptographic signature that can be verified later to detect tampering.
-</ParamField>
-
-<ParamField path="event_signing_key" type="str" default='""'>
-  The HMAC secret key used for signing events. Required when `event_signing_enabled=True`. This should be a strong, random secret kept outside of version control.
-</ParamField>
-
-#### Async Event Pipeline
-
-The async event pipeline buffers events in memory and flushes them to the ledger in batches on a background task. This reduces latency on the hot path at the cost of a small window where events could be lost if the process crashes before flushing.
-
-<ParamField path="async_events" type="bool" default="False">
-  Enable the asynchronous event pipeline. When `True`, you must call `await mp.start()` after constructing the `Memproof` instance and `await mp.stop()` during shutdown.
-</ParamField>
-
-<ParamField path="async_events_flush_interval" type="float" default="0.5">
-  Interval in seconds between automatic flushes of the async event buffer. Lower values reduce the data-loss window but increase I/O frequency.
+<ParamField path="trail_signing_key" type="str | None" default="None">
+  HMAC-SHA256 secret key for signing trail events. When provided, each event in the audit trail includes a cryptographic signature that can be verified later to detect tampering. This should be a strong, random secret kept outside of version control.
 </ParamField>
 
 #### Adapter Backends
@@ -155,10 +127,9 @@ config = MemproofConfig(
     adapter="langgraph",
     langgraph_url="https://langgraph.example.com",
     langgraph_api_key="lg-key-abc123",
-    event_store="sqlite",
-    event_db_path="/var/lib/memproof/events.db",
-    event_signing_enabled=True,
-    event_signing_key="hmac-secret-key",
+    trail_store="jsonl",
+    trail_store_path="/var/lib/memproof/audit.jsonl",
+    trail_signing_key="hmac-secret-key",
     attesta_enabled=True,
     attesta_url="https://attesta.example.com/api/v1",
     attesta_token="att-token-xyz",
@@ -190,7 +161,8 @@ mp = Memproof(
     policy="./memproof.yaml",
     adapter="openai_sessions",
     openai_api_key="sk-...",
-    event_store="sqlite",
+    trail_store="jsonl",
+    trail_store_path="./audit.jsonl",
 )
 ```
 
@@ -217,13 +189,9 @@ def load_config() -> MemproofConfig
 | `attesta_enabled` | `MEMPROOF_ATTESTA_ENABLED` | `"false"` |
 | `attesta_url` | `MEMPROOF_ATTESTA_URL` | `""` |
 | `attesta_token` | `MEMPROOF_ATTESTA_TOKEN` | `""` |
-| `event_schema_version` | `MEMPROOF_EVENT_SCHEMA_VERSION` | `"1.0.0"` |
-| `event_store` | `MEMPROOF_EVENT_STORE` | `"memory"` |
-| `event_db_path` | `MEMPROOF_EVENT_DB_PATH` | `"memproof_events.db"` |
-| `event_signing_enabled` | `MEMPROOF_EVENT_SIGNING_ENABLED` | `"false"` |
-| `event_signing_key` | `MEMPROOF_EVENT_SIGNING_KEY` | `""` |
-| `async_events` | `MEMPROOF_ASYNC_EVENTS` | `"false"` |
-| `async_events_flush_interval` | `MEMPROOF_ASYNC_EVENTS_FLUSH_INTERVAL` | `"0.5"` |
+| `trail_store` | `MEMPROOF_TRAIL_STORE` | `"memory"` |
+| `trail_store_path` | `MEMPROOF_TRAIL_STORE_PATH` | `None` |
+| `trail_signing_key` | `MEMPROOF_TRAIL_SIGNING_KEY` | `None` |
 | `langgraph_url` | `MEMPROOF_LANGGRAPH_URL` | `""` |
 | `langgraph_api_key` | `MEMPROOF_LANGGRAPH_API_KEY` | `""` |
 | `openai_api_key` | `MEMPROOF_OPENAI_API_KEY` | `""` |
@@ -239,10 +207,9 @@ export MEMPROOF_POLICY_PATH="./policies/production.yaml"
 export MEMPROOF_ADAPTER="langgraph"
 export MEMPROOF_LANGGRAPH_URL="https://langgraph.example.com"
 export MEMPROOF_LANGGRAPH_API_KEY="lg-key-abc123"
-export MEMPROOF_EVENT_STORE="sqlite"
-export MEMPROOF_EVENT_DB_PATH="/var/lib/memproof/events.db"
-export MEMPROOF_EVENT_SIGNING_ENABLED="true"
-export MEMPROOF_EVENT_SIGNING_KEY="hmac-secret-key"
+export MEMPROOF_TRAIL_STORE="jsonl"
+export MEMPROOF_TRAIL_STORE_PATH="/var/lib/memproof/audit.jsonl"
+export MEMPROOF_TRAIL_SIGNING_KEY="hmac-secret-key"
 ```
 
 ```python

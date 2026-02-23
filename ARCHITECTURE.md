@@ -24,8 +24,8 @@ Date: 2026-02-16
    - Attesta bridge for `require_approval` decisions.
 6. Adapter Runtime
    - provider connectors (LangGraph/OpenAI/MCP and additional providers).
-7. Event Ledger
-   - append-only operation event log.
+7. Trailproof Audit Trail
+   - tamper-evident event log with SHA-256 hash chains (via Trailproof).
 8. Quarantine Store
    - payload retention for quarantined mutations.
 9. Metadata Store
@@ -46,7 +46,7 @@ flowchart TD
   I -->|approved| F
   I -->|denied| G
   F --> J[Provider Backend]
-  C --> K[Event Ledger]
+  C --> K[Trailproof Audit Trail]
   F --> K
   G --> K
   H --> K
@@ -71,8 +71,8 @@ flowchart TD
    - score, level, factors, scorer metadata.
 4. `PolicyDecision`
    - action, reason codes, matched rules.
-5. `OperationEvent`
-   - immutable lifecycle event with correlation ids.
+5. `TrailEvent` (via Trailproof)
+   - immutable lifecycle event with hash chain, actor_id, and trace_id.
 
 ## 6. Adapter Interface
 
@@ -107,7 +107,7 @@ Approval Broker must convert a memory mutation request to Attesta action context
 1. AuthN: bearer token or mTLS in self-hosted mode.
 2. AuthZ: scope-based permissions per tenant/project.
 3. Redaction hook before persistence/events for sensitive content.
-4. Optional event signature for tamper evidence beyond ledger.
+4. Trailproof hash chain + optional HMAC signing for tamper evidence.
 5. Configurable deny-by-default mode for production.
 
 ## 9. Deployment Modes
@@ -119,7 +119,7 @@ Approval Broker must convert a memory mutation request to Attesta action context
 
 1. Stateless orchestrator instances behind load balancer.
 2. Shared metadata/event stores for horizontal scale.
-3. Async event pipeline optional for high-volume workloads.
+3. Trailproof JSONL store for durable audit persistence.
 4. Quarantine and audit stores partitioned by tenant/project.
 
 ## 11. Reliability Strategy

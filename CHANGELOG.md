@@ -5,6 +5,35 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [Unreleased]
+
+### Added
+
+- **Trailproof Audit Trail** — Replaced custom event system with [Trailproof](https://trailproof.kyberon.dev/docs/introduction) for tamper-evident audit trails with SHA-256 hash chains and HMAC signing (Python + TypeScript)
+- `verify_audit_trail()` / `verifyAuditTrail()` — Verify hash chain integrity across the entire event trail
+- `query_audit_trail()` / `queryAuditTrail()` — Query audit events with filters (event_type, actor_id, tenant_id, trace_id) and cursor pagination
+- `actor_id` tracked on every audit event (previously missing)
+- `trace_id` correlates all events for a single operation (cross-system with Attesta)
+- Namespaced event types: `memproof.pipeline.received`, `memproof.pipeline.committed`, etc.
+- Shared test vectors in `fixtures/` for cross-SDK parity validation
+
+### Removed
+
+- **EventLedger** — Replaced by Trailproof memory/JSONL stores
+- **SqliteEventLedger** — Temporarily removed; Trailproof SQLite store is on the roadmap
+- **EventSigner** — Replaced by Trailproof HMAC-SHA256 signing
+- **AsyncEventPipeline** — Removed; Trailproof emit is fast enough (<100μs)
+- `OperationEvent` model — Replaced by Trailproof's `TrailEvent`
+- `start()` / `stop()` lifecycle methods on Memproof class
+- Config fields: `event_store`, `event_db_path`, `event_signing_enabled`, `event_signing_key`, `async_events`, `async_events_flush_interval`, `event_schema_version`
+
+### Changed
+
+- Config: `trail_store` / `trail_store_path` / `trail_signing_key` replace all `event_*` fields
+- Event type values namespaced as `memproof.pipeline.{stage}` (was plain `received`, `committed`, etc.)
+- License changed to Apache-2.0 (both SDKs)
+- Updated event schema (`schemas/memory-operation-event.schema.json`) to align with TrailEvent model
+
 ## [0.2.0] - 2025-02-17
 
 ### Added

@@ -1,182 +1,243 @@
 ---
-title: Event Ledger
-description: Append-only audit trail with optional persistence and tamper-evident signing
+title: Audit Trail
+description: Tamper-evident audit trail powered by Trailproof with SHA-256 hash chains
 ---
 
-# Event Ledger
+# Audit Trail
 
-Every stage of the [control path](/concepts/control-path) emits an immutable event to the Event Ledger. This produces a complete forensic record for every memory operation -- from the moment it is received through to its final committed or blocked state.
+Every stage of the [control path](/concepts/control-path) emits an immutable event to the audit trail powered by [Trailproof](https://trailproof.kyberon.dev/docs/introduction). This produces a complete forensic record for every memory operation -- from the moment it is received through to its final committed or blocked state.
+
+Trailproof provides SHA-256 hash chains, HMAC signing, query, and verification out of the box. Memproof delegates all audit trail responsibilities to Trailproof so you get tamper-evident logging without managing event storage internals.
 
 ## Event Types
 
-The `EventType` enum defines the events that can be emitted:
+Events are namespaced under `memproof.pipeline.*`:
 
 | Event Type | Stage | Payload |
 |---|---|---|
-| `received` | Request accepted | -- |
-| `risk_assessed` | Risk scoring complete | `score`, `level` |
-| `policy_decided` | Policy rule matched | `action`, `reason_codes` |
-| `approval_requested` | Sent to approval queue | -- |
-| `provider_attempted` | Adapter called | -- |
-| `committed` | Operation succeeded | -- |
-| `blocked` | Operation denied/quarantined | -- |
+| `memproof.pipeline.received` | Request accepted | -- |
+| `memproof.pipeline.risk_assessed` | Risk scoring complete | `score`, `level` |
+| `memproof.pipeline.policy_decided` | Policy rule matched | `action`, `reason_codes` |
+| `memproof.pipeline.approval_requested` | Sent to approval queue | -- |
+| `memproof.pipeline.provider_attempted` | Adapter called | -- |
+| `memproof.pipeline.committed` | Operation succeeded | -- |
+| `memproof.pipeline.blocked` | Operation denied/quarantined | -- |
 
-## Event Record Structure
+## TrailEvent Structure
 
-Each event is an `OperationEvent` with the following fields:
+Each event is a Trailproof `TrailEvent` with the following fields:
 
-```python
-class OperationEvent(BaseModel):
-    event_id: str           # "evt-{hex16}", globally unique
-    schema_version: str     # e.g., "1.0.0"
-    operation_id: str       # links all events for one operation
-    event_type: EventType   # received, risk_assessed, ...
-    timestamp: datetime     # UTC timestamp
-    tenant_id: str | None   # from MemoryScope
-    project_id: str | None  # from MemoryScope
-    payload: dict | None    # stage-specific data
-```
+<Tabs>
+  <Tab title="Python">
+    ```python
+    class TrailEvent:
+        event_id: str           # globally unique ID
+        event_type: str         # e.g. "memproof.pipeline.received"
+        timestamp: datetime     # UTC timestamp
+        actor: str | None       # who triggered the event
+        metadata: dict          # stage-specific data (operation_id, tenant_id, etc.)
+        hash: str               # SHA-256 hash for chain integrity
+        prev_hash: str | None   # hash of the previous event in the chain
+        signature: str | None   # HMAC-SHA256 signature (if signing is enabled)
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    interface TrailEvent {
+      eventId: string;          // globally unique ID
+      eventType: string;        // e.g. "memproof.pipeline.received"
+      timestamp: Date;          // UTC timestamp
+      actor: string | null;     // who triggered the event
+      metadata: Record<string, unknown>; // stage-specific data
+      hash: string;             // SHA-256 hash for chain integrity
+      prevHash: string | null;  // hash of the previous event in the chain
+      signature: string | null; // HMAC-SHA256 signature (if signing is enabled)
+    }
+    ```
+  </Tab>
+</Tabs>
 
 <Note>
-The `operation_id` field ties together all events for a single operation. Querying by `operation_id` returns the full lifecycle trace.
+The `metadata` field carries the `operation_id`, `tenant_id`, `project_id`, and any stage-specific payload. Querying by `operation_id` within metadata returns the full lifecycle trace for a single operation.
 </Note>
 
 ## Storage Backends
 
-Memproof ships with two ledger implementations:
+Trailproof provides two storage backends:
 
 <CardGroup cols={2}>
-  <Card title="In-Memory Ledger" icon="memory">
-    Default. Events are stored in a Python list. Fast and zero-dependency, but events are lost on process restart. Suitable for development and testing.
+  <Card title="In-Memory Store" icon="memory">
+    Default. Events are stored in memory. Fast and zero-dependency, but events are lost on process restart. Suitable for development and testing.
   </Card>
-  <Card title="SQLite Ledger" icon="database">
-    Durable persistence using SQLite in WAL (Write-Ahead Logging) mode. Events are written to disk immediately. Suitable for single-node production deployments.
+  <Card title="JSONL Store" icon="file-lines">
+    Durable persistence using append-only JSONL (JSON Lines) files. Each event is written as a single line to disk. Suitable for production deployments.
   </Card>
 </CardGroup>
 
 ### Configuring the Storage Backend
 
-```python
-# In-memory (default)
-mp = Memproof(policy="./memproof.yaml")
+<Tabs>
+  <Tab title="Python">
+    ```python
+    # In-memory (default)
+    mp = Memproof(policy="./memproof.yaml")
 
-# SQLite with durable persistence
-mp = Memproof(
-    policy="./memproof.yaml",
-    event_store="sqlite",
-    event_db_path="memproof_events.db",
-)
-```
+    # JSONL with durable persistence
+    mp = Memproof(
+        policy="./memproof.yaml",
+        trail_store="jsonl",
+        trail_store_path="./memproof_audit.jsonl",
+    )
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    // In-memory (default)
+    const mp = new Memproof({ policy: "./memproof.yaml" });
 
-The SQLite ledger creates an indexed table with columns for `operation_id`, `tenant_id`, `event_type`, and `timestamp` to support efficient queries.
+    // JSONL with durable persistence
+    const mp = new Memproof({
+      policy: "./memproof.yaml",
+      trailStore: "jsonl",
+      trailStorePath: "./memproof_audit.jsonl",
+    });
+    ```
+  </Tab>
+</Tabs>
 
 ## HMAC-SHA256 Signing
 
-For tamper-evident audit trails, you can enable event signing. Each event's full JSON representation is signed with a configurable secret key using HMAC-SHA256:
+For tamper-evident audit trails, provide a signing key. Trailproof signs each event with HMAC-SHA256 and includes the signature in the `TrailEvent`:
 
-```python
-mp = Memproof(
-    policy="./memproof.yaml",
-    event_store="sqlite",
-    event_signing_enabled=True,
-    event_signing_key="your-secret-key",
-)
-```
-
-The signature is stored alongside each event in the `signature` column. The format is `hmac-sha256:{hex_digest}`.
-
-### Verifying Event Integrity
-
-```python
-from memproof.events.signer import EventSigner
-
-signer = EventSigner(signing_key="your-secret-key")
-
-# Sign an event payload
-signature = signer.sign(event_data)
-# "hmac-sha256:a1b2c3..."
-
-# Verify integrity
-is_valid = signer.verify(event_data, signature)
-```
+<Tabs>
+  <Tab title="Python">
+    ```python
+    mp = Memproof(
+        policy="./memproof.yaml",
+        trail_store="jsonl",
+        trail_store_path="./memproof_audit.jsonl",
+        trail_signing_key="your-secret-key",
+    )
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    const mp = new Memproof({
+      policy: "./memproof.yaml",
+      trailStore: "jsonl",
+      trailStorePath: "./memproof_audit.jsonl",
+      trailSigningKey: "your-secret-key",
+    });
+    ```
+  </Tab>
+</Tabs>
 
 <Warning>
 In production, source the signing key from a secrets manager (AWS Secrets Manager, HashiCorp Vault, etc.) rather than hardcoding it. If the key is compromised, all signatures become untrustworthy.
 </Warning>
 
-## Async Event Pipeline
+## Hash Chain Verification
 
-For high-volume workloads, Memproof provides an `AsyncEventPipeline` that decouples event emission from the request path. Events are buffered in an asyncio queue and flushed to the underlying ledger in a background task.
+Trailproof links every event to its predecessor via SHA-256 hashes, forming an append-only chain. If any event is tampered with, the chain breaks and verification fails. Use the `verify_audit_trail()` / `verifyAuditTrail()` method to validate the entire chain:
 
-```python
-mp = Memproof(
-    policy="./memproof.yaml",
-    event_store="sqlite",
-    async_events=True,                  # enable async pipeline
-    async_events_flush_interval=0.5,    # flush every 500ms
-)
+<Tabs>
+  <Tab title="Python">
+    ```python
+    result = mp.verify_audit_trail()
 
-# Start the background flush loop
-await mp.start()
+    if result.valid:
+        print(f"Audit trail verified: {result.event_count} events")
+    else:
+        print(f"Tampering detected: {result.error}")
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    const result = mp.verifyAuditTrail();
 
-# ... run your operations ...
-
-# On shutdown: drain remaining events
-await mp.stop()
-```
-
-The pipeline offers two emission modes:
-
-| Method | Behavior |
-|---|---|
-| `emit()` | Synchronous write-through -- event is persisted immediately **and** queued. Guarantees the event exists for immediate queries. |
-| `emit_async()` | Fire-and-forget -- event is only queued for background flush. Use for non-critical telemetry where slight delay is acceptable. |
+    if (result.valid) {
+      console.log(`Audit trail verified: ${result.eventCount} events`);
+    } else {
+      console.log(`Tampering detected: ${result.error}`);
+    }
+    ```
+  </Tab>
+</Tabs>
 
 <Tip>
-The async pipeline wraps any ledger implementation. It can sit in front of either the in-memory or SQLite backend.
+Run verification periodically (e.g., in a health check or scheduled job) to detect any tampering early. See [Production Hardening](/guides/production-hardening) for more guidance.
 </Tip>
 
-## Querying Events
+## Querying the Audit Trail
 
-Both ledger implementations support the same query interface with filtering and cursor-based pagination:
+Use the `query_audit_trail()` / `queryAuditTrail()` method to search events with filtering:
 
-```python
-events, next_cursor = ledger.query(
-    operation_id="op-abc123",       # filter by operation
-    tenant_id="acme",              # filter by tenant
-    event_type=EventType.committed, # filter by event type
-    from_time=datetime(2026, 1, 1, tzinfo=timezone.utc),
-    limit=50,
-    cursor=previous_cursor,         # for pagination
-)
-```
+<Tabs>
+  <Tab title="Python">
+    ```python
+    events = mp.query_audit_trail(
+        event_type="memproof.pipeline.committed",
+        metadata={"tenant_id": "acme"},
+        limit=50,
+    )
 
-### Query Parameters
+    for event in events:
+        print(f"{event.event_type} at {event.timestamp}")
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    const events = mp.queryAuditTrail({
+      eventType: "memproof.pipeline.committed",
+      metadata: { tenantId: "acme" },
+      limit: 50,
+    });
 
-| Parameter | Type | Description |
-|---|---|---|
-| `operation_id` | string | Filter by operation |
-| `tenant_id` | string | Filter by tenant |
-| `project_id` | string | Filter by project |
-| `event_type` | EventType | Filter by event type |
-| `from_time` | datetime | Events after this time |
-| `to_time` | datetime | Events before this time |
-| `limit` | int | Page size (default: 100) |
-| `cursor` | string | Event ID to start after (for pagination) |
-
-The query returns a tuple of `(events, next_cursor)`. If `next_cursor` is `None`, there are no more results.
+    for (const event of events) {
+      console.log(`${event.eventType} at ${event.timestamp}`);
+    }
+    ```
+  </Tab>
+</Tabs>
 
 ### Retrieving a Full Operation Trace
 
-To get every event for a single operation in chronological order:
+To get every event for a single operation in chronological order, filter by `operation_id` in the metadata:
 
-```python
-events = ledger.get_events_for_operation("op-abc123")
-for event in events:
-    print(f"{event.event_type.value}: {event.timestamp}")
-# received: 2026-01-15T10:00:00+00:00
-# risk_assessed: 2026-01-15T10:00:00.001+00:00
-# policy_decided: 2026-01-15T10:00:00.002+00:00
-# provider_attempted: 2026-01-15T10:00:00.003+00:00
-# committed: 2026-01-15T10:00:00.050+00:00
-```
+<Tabs>
+  <Tab title="Python">
+    ```python
+    events = mp.query_audit_trail(
+        metadata={"operation_id": "op-abc123"},
+    )
+
+    for event in events:
+        print(f"{event.event_type}: {event.timestamp}")
+    # memproof.pipeline.received: 2026-01-15T10:00:00+00:00
+    # memproof.pipeline.risk_assessed: 2026-01-15T10:00:00.001+00:00
+    # memproof.pipeline.policy_decided: 2026-01-15T10:00:00.002+00:00
+    # memproof.pipeline.provider_attempted: 2026-01-15T10:00:00.003+00:00
+    # memproof.pipeline.committed: 2026-01-15T10:00:00.050+00:00
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    const events = mp.queryAuditTrail({
+      metadata: { operationId: "op-abc123" },
+    });
+
+    for (const event of events) {
+      console.log(`${event.eventType}: ${event.timestamp}`);
+    }
+    // memproof.pipeline.received: 2026-01-15T10:00:00.000Z
+    // memproof.pipeline.risk_assessed: 2026-01-15T10:00:00.001Z
+    // memproof.pipeline.policy_decided: 2026-01-15T10:00:00.002Z
+    // memproof.pipeline.provider_attempted: 2026-01-15T10:00:00.003Z
+    // memproof.pipeline.committed: 2026-01-15T10:00:00.050Z
+    ```
+  </Tab>
+</Tabs>
+
+## Learn More
+
+For full details on Trailproof's capabilities -- including custom stores, advanced querying, and chain semantics -- see the [Trailproof documentation](https://trailproof.kyberon.dev/docs/introduction).

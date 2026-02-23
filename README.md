@@ -23,7 +23,7 @@ npm install @kyberon/memproof
 - Control risky memory operations (`remember`, `update`, `forget`, `search`)
 - Apply risk scoring and policy decisions before writes/deletes
 - Route high-risk operations through approval flows
-- Produce tamper-evident operation lineage for audit and incident response
+- Produce tamper-evident audit trails with SHA-256 hash chains (via [Trailproof](https://trailproof.kyberon.dev/docs/introduction))
 
 ## Quick Start
 
@@ -108,7 +108,6 @@ memproof/
 
 - [CONTRIBUTING.md](CONTRIBUTING.md)
 - [SECURITY.md](SECURITY.md)
-- [CODE_OF_CONDUCT.md](CODE_OF_CONDUCT.md)
 
 ## License
 

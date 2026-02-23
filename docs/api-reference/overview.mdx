@@ -19,14 +19,14 @@ All memory operations (`remember`, `get`, `update`, `forget`, `search`) flow thr
 2. A risk score is computed by the **RiskEngine**.
 3. The **PolicyEngine** evaluates the configured rules and returns an allow/deny/quarantine/require-approval decision.
 4. If allowed, the operation is forwarded to the configured **MemoryAdapter** (LangGraph, OpenAI Sessions, MCP, or in-memory).
-5. An immutable **OperationEvent** is written to the event ledger for every step.
+5. An immutable **TrailEvent** is written to the Trailproof audit trail for every step.
 
 ## Core Classes
 
 | Class | Description | Reference |
 |---|---|---|
 | `Memproof` | Primary entry point. Wraps the full pipeline behind `remember()`, `get()`, `update()`, `forget()`, and `search()`. | [Memproof Class](/api-reference/memproof-class) |
-| `MemproofConfig` | Pydantic configuration model. Controls adapter selection, event storage, signing, and external service URLs. | [Configuration](/api-reference/config) |
+| `MemproofConfig` | Pydantic configuration model. Controls adapter selection, audit trail storage, signing, and external service URLs. | [Configuration](/api-reference/config) |
 | `MemoryScope` | Identifies the tenant, project, agent, and optional session/subject a memory belongs to. | [Models](/api-reference/models) |
 | `OperationContext` | Captures who is performing an operation, from which source, and when. | [Models](/api-reference/models) |
 | `MemoryRecord` | The persisted memory object returned by the adapter. | [Models](/api-reference/models) |
@@ -103,7 +103,7 @@ Memproof defines several enums that appear throughout the API:
 | `OperationStatus` | `received`, `pending_approval`, `committed`, `blocked`, `quarantined`, `failed` | Responses |
 | `RiskLevel` | `low`, `medium`, `high`, `critical` | `RiskAssessment` |
 | `DecisionAction` | `allow`, `deny`, `require_approval`, `quarantine` | `PolicyDecision` |
-| `EventType` | `received`, `risk_assessed`, `policy_decided`, `approval_requested`, `provider_attempted`, `committed`, `blocked` | `OperationEvent` |
+| Event types | `memproof.pipeline.received`, `memproof.pipeline.risk_assessed`, `memproof.pipeline.policy_decided`, `memproof.pipeline.approval_requested`, `memproof.pipeline.provider_attempted`, `memproof.pipeline.committed`, `memproof.pipeline.blocked` | `TrailEvent` |
 | `ActorType` | `agent`, `user`, `system` | `OperationContext` |
 
 See [Models](/api-reference/models) for full details on every enum and model.

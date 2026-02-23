@@ -16,13 +16,13 @@ Memproof does not replace your memory store. It wraps it with risk assessment, p
 1. **Adapter-first** -- storage and retrieval stay in your existing memory provider.
 2. **Control-plane-first** -- every mutation passes through policy and risk checks before reaching the backend.
 3. **Deterministic decisions** -- the same input combined with the same policy version always produces the same decision.
-4. **Forensic-grade lineage** -- each pipeline stage emits an immutable event to the ledger.
+4. **Forensic-grade lineage** -- each pipeline stage emits an immutable event to the [Trailproof](https://trailproof.kyberon.dev/docs/introduction) audit trail.
 5. **Progressive enforcement** -- deploy in `monitor`, `enforce`, or `strict` modes as your confidence grows.
 
 ## Component Diagram
 
 <Frame>
-  <img src="/images/memproof-flow.svg" alt="Memproof control path: Operation Received → Risk Assessment (5-factor scoring) → Policy Engine (YAML rules) → Decision Branching (ALLOW/DENY/QUARANTINE/APPROVAL) → Provider Attempted → Committed/Blocked → HMAC-SHA256 Event Ledger" />
+  <img src="/images/memproof-flow.svg" alt="Memproof control path: Operation Received → Risk Assessment (5-factor scoring) → Policy Engine (YAML rules) → Decision Branching (ALLOW/DENY/QUARANTINE/APPROVAL) → Provider Attempted → Committed/Blocked → Trailproof Audit Trail" />
 </Frame>
 
 ## Components
@@ -37,8 +37,8 @@ Memproof does not replace your memory store. It wraps it with risk assessment, p
   <Card title="Policy Engine" icon="shield-check">
     Evaluates YAML-defined rules in priority order. First matching rule wins. Produces one of four actions: `allow`, `deny`, `require_approval`, or `quarantine`. See [Policy Engine](/concepts/policy-engine).
   </Card>
-  <Card title="Event Ledger" icon="scroll">
-    Append-only log that records an event for every pipeline stage. Supports in-memory, SQLite WAL-mode, and optional HMAC-SHA256 signing. See [Event Ledger](/concepts/event-ledger).
+  <Card title="Audit Trail" icon="scroll">
+    Tamper-evident audit trail powered by [Trailproof](https://trailproof.kyberon.dev/docs/introduction). Records an event for every pipeline stage with SHA-256 hash chains and optional HMAC signing. See [Audit Trail](/concepts/event-ledger).
   </Card>
   <Card title="Approval Broker" icon="check-double">
     Bridges `require_approval` decisions to an external approval system (Attesta) or an internal manual queue.
@@ -75,16 +75,16 @@ The `Memproof` class wires all components together. A single constructor call is
 from memproof import Memproof
 
 mp = Memproof(
-    policy="./memproof.yaml",   # path to your policy YAML
-    adapter="langgraph",        # or "openai_sessions", "mcp", "in_memory"
-    event_store="sqlite",       # or "memory" (default)
-    event_signing_enabled=True,
-    event_signing_key="your-secret-key",
+    policy="./memproof.yaml",       # path to your policy YAML
+    adapter="langgraph",            # or "openai_sessions", "mcp", "in_memory"
+    trail_store="jsonl",            # or "memory" (default)
+    trail_store_path="./audit.jsonl",
+    trail_signing_key="your-secret-key",
 )
 ```
 
 <Tip>
-For production, use `event_store="sqlite"` with `event_signing_enabled=True` to get durable, tamper-evident audit logs.
+For production, use `trail_store="jsonl"` with a `trail_signing_key` to get durable, tamper-evident audit logs.
 </Tip>
 
 ## Data Flow Summary
@@ -98,4 +98,4 @@ Every memory operation -- `remember`, `update`, `forget`, `search` -- follows th
 5. **provider_attempted** -- adapter calls the memory backend
 6. **committed** or **blocked** -- terminal state with full event trail
 
-Each stage emits an immutable event to the [Event Ledger](/concepts/event-ledger), producing a complete forensic record for every operation.
+Each stage emits an immutable event to the [Audit Trail](/concepts/event-ledger), producing a complete forensic record for every operation.

@@ -41,7 +41,7 @@ result = await mp.remember(
 Every call produces:
 1. A **risk assessment** (PII detection, secret detection, source trust, scope anomalies)
 2. A **policy decision** (evaluated against your YAML rules)
-3. An **immutable event trail** (every stage of the pipeline logged)
+3. An **immutable audit trail** (every stage of the pipeline logged via Trailproof)
 
 ## Key Properties
 
@@ -56,14 +56,14 @@ Every call produces:
     YAML-based rules with priority ordering, 10 condition operators, and deterministic decisions.
   </Card>
   <Card title="Auditable" icon="scroll">
-    Every operation emits immutable lifecycle events. Optional SQLite persistence and HMAC-SHA256 tamper evidence.
+    Every operation emits immutable lifecycle events to a [Trailproof](https://trailproof.kyberon.dev/docs/introduction) audit trail with SHA-256 hash chains and optional HMAC signing.
   </Card>
 </CardGroup>
 
 ## Architecture at a Glance
 
 <Frame>
-  <img src="/images/memproof-flow.svg" alt="Memproof control path: Operation Received → Risk Assessment (5-factor scoring) → Policy Engine (YAML rules) → Decision Branching (ALLOW/DENY/QUARANTINE/APPROVAL) → Provider Attempted → Committed/Blocked → HMAC-SHA256 Event Ledger" />
+  <img src="/images/memproof-flow.svg" alt="Memproof control path: Operation Received → Risk Assessment (5-factor scoring) → Policy Engine (YAML rules) → Decision Branching (ALLOW/DENY/QUARANTINE/APPROVAL) → Provider Attempted → Committed/Blocked → Trailproof Audit Trail" />
 </Frame>
 
 ## Next Steps

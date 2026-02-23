@@ -5,7 +5,7 @@ description: Full reference for the Memproof entry-point class -- constructor, m
 
 # Memproof
 
-`memproof.Memproof` is the single entry point for the library. It assembles the internal pipeline (risk engine, policy engine, event ledger, quarantine store, approval broker, and memory adapter) and exposes a concise async API.
+`memproof.Memproof` is the single entry point for the library. It assembles the internal pipeline (risk engine, policy engine, Trailproof audit trail, quarantine store, approval broker, and memory adapter) and exposes a concise async API.
 
 ```python
 from memproof import Memproof
@@ -29,10 +29,9 @@ Memproof(
     openai_api_key: str = "",
     openai_organization: str = "",
     mcp_server_url: str = "",
-    event_store: str = "memory",
-    event_db_path: str = "memproof_events.db",
-    event_signing_enabled: bool = False,
-    event_signing_key: str = "",
+    trail_store: str = "memory",
+    trail_store_path: str | None = None,
+    trail_signing_key: str | None = None,
     attesta_enabled: bool = False,
     attesta_url: str = "",
     attesta_token: str = "",
@@ -83,22 +82,18 @@ You can either pass a fully constructed `MemproofConfig` object via `config`, or
   URL of the MCP memory server. Only used when `adapter="mcp"`.
 </ParamField>
 
-<ParamField path="event_store" type="str" default='"memory"'>
-  Event ledger backend. Supported values:
-  - `"memory"` -- in-memory event ledger (events are lost on process exit).
-  - `"sqlite"` -- SQLite-backed persistent ledger.
+<ParamField path="trail_store" type="str" default='"memory"'>
+  Trailproof audit trail storage backend. Supported values:
+  - `"memory"` -- in-memory store (events are lost on process exit).
+  - `"jsonl"` -- JSONL file-backed persistent store.
 </ParamField>
 
-<ParamField path="event_db_path" type="str" default='"memproof_events.db"'>
-  File path for the SQLite event database. Only used when `event_store="sqlite"`.
+<ParamField path="trail_store_path" type="str | None" default="None">
+  File path for the JSONL trail store. Required when `trail_store="jsonl"`.
 </ParamField>
 
-<ParamField path="event_signing_enabled" type="bool" default="False">
-  Enable HMAC signing of event records for tamper evidence.
-</ParamField>
-
-<ParamField path="event_signing_key" type="str" default='""'>
-  The HMAC key used for event signing. Required when `event_signing_enabled=True`.
+<ParamField path="trail_signing_key" type="str | None" default="None">
+  HMAC-SHA256 secret key for signing trail events. When provided, each event includes a cryptographic signature for tamper detection.
 </ParamField>
 
 <ParamField path="attesta_enabled" type="bool" default="False">
@@ -121,16 +116,15 @@ from memproof import Memproof
 # Minimal -- uses in-memory adapter and default policy path
 mp = Memproof(policy="./memproof.yaml")
 
-# With LangGraph backend and SQLite event ledger
+# With LangGraph backend and JSONL audit trail
 mp = Memproof(
     policy="./memproof.yaml",
     adapter="langgraph",
     langgraph_url="https://langgraph.example.com",
     langgraph_api_key="lg-key-abc",
-    event_store="sqlite",
-    event_db_path="./events.db",
-    event_signing_enabled=True,
-    event_signing_key="my-hmac-secret",
+    trail_store="jsonl",
+    trail_store_path="./audit.jsonl",
+    trail_signing_key="my-hmac-secret",
 )
 
 # With a pre-built config object
@@ -537,44 +531,76 @@ print(denied.status)  # OperationStatus.blocked
 
 ---
 
-### start()
+### verify_audit_trail()
 
-Start background tasks. Currently this starts the async event pipeline if `async_events` is enabled in the configuration. Call this once after constructing the `Memproof` instance if you are using async event flushing.
+Verify the integrity of the Trailproof audit trail by validating the SHA-256 hash chain. If any event has been tampered with, the chain breaks and verification fails.
 
 ```python
-async def start() -> None
+def verify_audit_trail() -> TrailVerificationResult
 ```
 
-This method is a no-op if `async_events` is not enabled.
+<ResponseField name="return" type="TrailVerificationResult">
+  Contains `valid` (bool), `event_count` (int), and `error` (str or None if valid). See [Trailproof documentation](https://trailproof.kyberon.dev/docs/introduction) for details.
+</ResponseField>
 
 #### Example
 
 ```python
-mp = Memproof(policy="./memproof.yaml", async_events=True)
-await mp.start()
+result = mp.verify_audit_trail()
 
-# ... use mp.remember(), mp.search(), etc. ...
-
-await mp.stop()
+if result.valid:
+    print(f"Audit trail intact: {result.event_count} events verified")
+else:
+    print(f"Tampering detected: {result.error}")
 ```
 
 ---
 
-### stop()
+### query_audit_trail()
 
-Stop background tasks gracefully. Call this during application shutdown to flush any pending events and clean up resources.
+Query the Trailproof audit trail with optional filters for event type and metadata fields.
 
 ```python
-async def stop() -> None
+def query_audit_trail(
+    event_type: str | None = None,
+    metadata: dict[str, Any] | None = None,
+    limit: int | None = None,
+) -> list[TrailEvent]
 ```
 
-This method is a no-op if `async_events` is not enabled.
+<ParamField path="event_type" type="str | None" default="None">
+  Filter by event type (e.g. `"memproof.pipeline.committed"`).
+</ParamField>
+
+<ParamField path="metadata" type="dict[str, Any] | None" default="None">
+  Filter by metadata fields (e.g. `{"operation_id": "op-abc123"}` or `{"tenant_id": "acme"}`).
+</ParamField>
+
+<ParamField path="limit" type="int | None" default="None">
+  Maximum number of events to return.
+</ParamField>
+
+<ResponseField name="return" type="list[TrailEvent]">
+  A list of Trailproof `TrailEvent` objects matching the query criteria.
+</ResponseField>
 
 #### Example
 
 ```python
-# In a FastAPI lifespan or similar shutdown hook:
-await mp.stop()
+# All committed events for a tenant
+events = mp.query_audit_trail(
+    event_type="memproof.pipeline.committed",
+    metadata={"tenant_id": "acme"},
+    limit=50,
+)
+
+for event in events:
+    print(f"{event.event_type} at {event.timestamp}")
+
+# Full trace for a single operation
+trace = mp.query_audit_trail(
+    metadata={"operation_id": "op-abc123"},
+)
 ```
 
 ---

@@ -14,7 +14,7 @@ from memproof import (
     MemoryOperationResponse, OperationStatusResponse,
     MemorySearchResponse,
     OperationType, OperationStatus, RiskLevel,
-    DecisionAction, EventType, ActorType,
+    DecisionAction, ActorType,
 )
 ```
 
@@ -80,21 +80,6 @@ class DecisionAction(str, Enum):
     deny             = "deny"
     require_approval = "require_approval"
     quarantine       = "quarantine"
-```
-
-### EventType
-
-Identifies the stage within the orchestration pipeline where an event was emitted.
-
-```python
-class EventType(str, Enum):
-    received            = "received"
-    risk_assessed       = "risk_assessed"
-    policy_decided      = "policy_decided"
-    approval_requested  = "approval_requested"
-    provider_attempted  = "provider_attempted"
-    committed           = "committed"
-    blocked             = "blocked"
 ```
 
 ### ActorType
@@ -523,54 +508,54 @@ for hit in results.hits:
 
 ---
 
-## Event Models
+## Audit Trail Models
 
-### OperationEvent
+### TrailEvent
 
-An immutable audit event emitted at each stage of the orchestration pipeline. Events are stored in the event ledger and can optionally be HMAC-signed for tamper evidence.
+An immutable audit event emitted at each stage of the orchestration pipeline. Events are stored in the [Trailproof](https://trailproof.kyberon.dev/docs/introduction) audit trail with SHA-256 hash chains and optional HMAC signing for tamper evidence.
 
 ```python
-class OperationEvent(BaseModel):
+class TrailEvent:
     event_id: str
-    schema_version: str
-    operation_id: str
-    event_type: EventType
+    event_type: str
     timestamp: datetime
-    tenant_id: str | None = None
-    project_id: str | None = None
-    payload: dict[str, Any] | None = None
+    actor: str | None
+    metadata: dict[str, Any]
+    hash: str
+    prev_hash: str | None
+    signature: str | None
 ```
 
 <ParamField path="event_id" type="str">
   Unique identifier for this event.
 </ParamField>
 
-<ParamField path="schema_version" type="str">
-  Version of the event schema (e.g., `"1.0.0"`).
-</ParamField>
-
-<ParamField path="operation_id" type="str">
-  The operation this event belongs to.
-</ParamField>
-
-<ParamField path="event_type" type="EventType">
-  The pipeline stage this event represents.
+<ParamField path="event_type" type="str">
+  Namespaced event type (e.g., `"memproof.pipeline.received"`, `"memproof.pipeline.committed"`).
 </ParamField>
 
 <ParamField path="timestamp" type="datetime">
   When the event was created.
 </ParamField>
 
-<ParamField path="tenant_id" type="str | None">
-  Tenant ID from the operation scope, if available.
+<ParamField path="actor" type="str | None">
+  The actor who triggered the event, if available.
 </ParamField>
 
-<ParamField path="project_id" type="str | None">
-  Project ID from the operation scope, if available.
+<ParamField path="metadata" type="dict[str, Any]">
+  Event-specific data including `operation_id`, `tenant_id`, `project_id`, and stage-specific payload (e.g., risk assessment result, policy decision).
 </ParamField>
 
-<ParamField path="payload" type="dict[str, Any] | None">
-  Event-specific payload data (e.g., the risk assessment result, the policy decision, or the adapter response).
+<ParamField path="hash" type="str">
+  SHA-256 hash of this event for chain integrity.
+</ParamField>
+
+<ParamField path="prev_hash" type="str | None">
+  Hash of the previous event in the chain. `None` for the first event.
+</ParamField>
+
+<ParamField path="signature" type="str | None">
+  HMAC-SHA256 signature if signing is enabled. `None` otherwise.
 </ParamField>
 
 ---

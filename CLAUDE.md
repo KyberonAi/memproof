@@ -60,28 +60,26 @@ Both SDKs mirror the same 6-stage pipeline. Entry point is the `Memproof` class 
 ```
 Client → Memproof → Orchestrator → Risk Engine → Policy Engine → (Approval) → Adapter → Backend
                                                                                     ↓
-                                                                            Event Ledger (every stage)
+                                                                        Trailproof Audit Trail (every stage)
 ```
 
 ### Pipeline Stages
 
 `received → risk_assessed → policy_decided → (approval_requested) → provider_attempted → committed/blocked`
 
-The Orchestrator (`orchestrator/pipeline`) drives this sequence. Every stage emits an event to the Event Ledger for full audit trail.
+The Orchestrator (`orchestrator/pipeline`) drives this sequence. Every stage emits an event to the Trailproof audit trail for full provenance.
 
 ### Core Components
 
 | Component | Location (TS / Py) | Purpose |
 |---|---|---|
-| **Memproof** | `memproof.ts` / `memproof.py` | User-facing API, factory wiring for adapters/ledgers/signer |
+| **Memproof** | `memproof.ts` / `memproof.py` | User-facing API, factory wiring for adapters and Trailproof |
 | **Orchestrator** | `orchestrator/pipeline` | Drives the 6-stage control path |
 | **Risk Engine** | `risk/engine` | 5-factor weighted scoring (PII, secrets, source trust, scope, operation type) |
 | **Policy Engine** | `policy/engine` | YAML rule evaluation; operators: eq/neq/in/nin/gt/gte/lt/lte/contains/regex |
 | **Approval Broker** | `approval/broker` | Routes `require_approval` decisions to Attesta |
 | **Adapters** | `adapters/` | `in_memory`, `langgraph`, `openai_sessions`, `mcp_memory`, `mem0` |
-| **Event Ledger** | `events/ledger` + `events/sqlite-ledger` | Append-only audit log, optional SQLite persistence |
-| **Event Signer** | `events/signer` | HMAC-SHA256 tamper-evidence on events |
-| **Async Pipeline** | `events/async-pipeline` | Batched non-blocking event emission |
+| **Trailproof Audit Trail** | via `trailproof` package | SHA-256 hash chain audit log with HMAC signing, memory/JSONL stores |
 | **Auth** | `auth` | `BearerTokenAuth`, `ScopeAuth`, `CompositeAuth` + pluggable `AuthHook` |
 | **Redaction** | `redaction` | Regex PII/secret redaction (7 default patterns) |
 | **Policy Hot-Reload** | `policy/hot-reload` | SHA-256 file-change detection for live policy updates |
@@ -112,7 +110,7 @@ memproof/
 │   ├── src/memproof/          # Source (package root)
 │   │   ├── adapters/          # Memory backend adapters (in_memory, langgraph, openai, mcp, mem0)
 │   │   ├── approval/          # Approval broker (Attesta)
-│   │   ├── events/            # Event ledger, signer, async pipeline, sqlite ledger
+│   │   ├── events/            # Stub — audit trail powered by Trailproof (event system removed)
 │   │   ├── models/core.py     # Pydantic v2 domain models
 │   │   ├── orchestrator/      # 6-stage pipeline
 │   │   ├── policy/            # Policy engine + hot-reload
