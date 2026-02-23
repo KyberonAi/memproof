@@ -1,0 +1,182 @@
+---
+title: Event Ledger
+description: Append-only audit trail with optional persistence and tamper-evident signing
+---
+
+# Event Ledger
+
+Every stage of the [control path](/concepts/control-path) emits an immutable event to the Event Ledger. This produces a complete forensic record for every memory operation -- from the moment it is received through to its final committed or blocked state.
+
+## Event Types
+
+The `EventType` enum defines the events that can be emitted:
+
+| Event Type | Stage | Payload |
+|---|---|---|
+| `received` | Request accepted | -- |
+| `risk_assessed` | Risk scoring complete | `score`, `level` |
+| `policy_decided` | Policy rule matched | `action`, `reason_codes` |
+| `approval_requested` | Sent to approval queue | -- |
+| `provider_attempted` | Adapter called | -- |
+| `committed` | Operation succeeded | -- |
+| `blocked` | Operation denied/quarantined | -- |
+
+## Event Record Structure
+
+Each event is an `OperationEvent` with the following fields:
+
+```python
+class OperationEvent(BaseModel):
+    event_id: str           # "evt-{hex16}", globally unique
+    schema_version: str     # e.g., "1.0.0"
+    operation_id: str       # links all events for one operation
+    event_type: EventType   # received, risk_assessed, ...
+    timestamp: datetime     # UTC timestamp
+    tenant_id: str | None   # from MemoryScope
+    project_id: str | None  # from MemoryScope
+    payload: dict | None    # stage-specific data
+```
+
+<Note>
+The `operation_id` field ties together all events for a single operation. Querying by `operation_id` returns the full lifecycle trace.
+</Note>
+
+## Storage Backends
+
+Memproof ships with two ledger implementations:
+
+<CardGroup cols={2}>
+  <Card title="In-Memory Ledger" icon="memory">
+    Default. Events are stored in a Python list. Fast and zero-dependency, but events are lost on process restart. Suitable for development and testing.
+  </Card>
+  <Card title="SQLite Ledger" icon="database">
+    Durable persistence using SQLite in WAL (Write-Ahead Logging) mode. Events are written to disk immediately. Suitable for single-node production deployments.
+  </Card>
+</CardGroup>
+
+### Configuring the Storage Backend
+
+```python
+# In-memory (default)
+mp = Memproof(policy="./memproof.yaml")
+
+# SQLite with durable persistence
+mp = Memproof(
+    policy="./memproof.yaml",
+    event_store="sqlite",
+    event_db_path="memproof_events.db",
+)
+```
+
+The SQLite ledger creates an indexed table with columns for `operation_id`, `tenant_id`, `event_type`, and `timestamp` to support efficient queries.
+
+## HMAC-SHA256 Signing
+
+For tamper-evident audit trails, you can enable event signing. Each event's full JSON representation is signed with a configurable secret key using HMAC-SHA256:
+
+```python
+mp = Memproof(
+    policy="./memproof.yaml",
+    event_store="sqlite",
+    event_signing_enabled=True,
+    event_signing_key="your-secret-key",
+)
+```
+
+The signature is stored alongside each event in the `signature` column. The format is `hmac-sha256:{hex_digest}`.
+
+### Verifying Event Integrity
+
+```python
+from memproof.events.signer import EventSigner
+
+signer = EventSigner(signing_key="your-secret-key")
+
+# Sign an event payload
+signature = signer.sign(event_data)
+# "hmac-sha256:a1b2c3..."
+
+# Verify integrity
+is_valid = signer.verify(event_data, signature)
+```
+
+<Warning>
+In production, source the signing key from a secrets manager (AWS Secrets Manager, HashiCorp Vault, etc.) rather than hardcoding it. If the key is compromised, all signatures become untrustworthy.
+</Warning>
+
+## Async Event Pipeline
+
+For high-volume workloads, Memproof provides an `AsyncEventPipeline` that decouples event emission from the request path. Events are buffered in an asyncio queue and flushed to the underlying ledger in a background task.
+
+```python
+mp = Memproof(
+    policy="./memproof.yaml",
+    event_store="sqlite",
+    async_events=True,                  # enable async pipeline
+    async_events_flush_interval=0.5,    # flush every 500ms
+)
+
+# Start the background flush loop
+await mp.start()
+
+# ... run your operations ...
+
+# On shutdown: drain remaining events
+await mp.stop()
+```
+
+The pipeline offers two emission modes:
+
+| Method | Behavior |
+|---|---|
+| `emit()` | Synchronous write-through -- event is persisted immediately **and** queued. Guarantees the event exists for immediate queries. |
+| `emit_async()` | Fire-and-forget -- event is only queued for background flush. Use for non-critical telemetry where slight delay is acceptable. |
+
+<Tip>
+The async pipeline wraps any ledger implementation. It can sit in front of either the in-memory or SQLite backend.
+</Tip>
+
+## Querying Events
+
+Both ledger implementations support the same query interface with filtering and cursor-based pagination:
+
+```python
+events, next_cursor = ledger.query(
+    operation_id="op-abc123",       # filter by operation
+    tenant_id="acme",              # filter by tenant
+    event_type=EventType.committed, # filter by event type
+    from_time=datetime(2026, 1, 1, tzinfo=timezone.utc),
+    limit=50,
+    cursor=previous_cursor,         # for pagination
+)
+```
+
+### Query Parameters
+
+| Parameter | Type | Description |
+|---|---|---|
+| `operation_id` | string | Filter by operation |
+| `tenant_id` | string | Filter by tenant |
+| `project_id` | string | Filter by project |
+| `event_type` | EventType | Filter by event type |
+| `from_time` | datetime | Events after this time |
+| `to_time` | datetime | Events before this time |
+| `limit` | int | Page size (default: 100) |
+| `cursor` | string | Event ID to start after (for pagination) |
+
+The query returns a tuple of `(events, next_cursor)`. If `next_cursor` is `None`, there are no more results.
+
+### Retrieving a Full Operation Trace
+
+To get every event for a single operation in chronological order:
+
+```python
+events = ledger.get_events_for_operation("op-abc123")
+for event in events:
+    print(f"{event.event_type.value}: {event.timestamp}")
+# received: 2026-01-15T10:00:00+00:00
+# risk_assessed: 2026-01-15T10:00:00.001+00:00
+# policy_decided: 2026-01-15T10:00:00.002+00:00
+# provider_attempted: 2026-01-15T10:00:00.003+00:00
+# committed: 2026-01-15T10:00:00.050+00:00
+```

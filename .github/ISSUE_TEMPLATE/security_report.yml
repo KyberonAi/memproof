@@ -1,0 +1,16 @@
+name: Security issue (public placeholder)
+description: For active vulnerabilities, use private disclosure instead of a public issue.
+title: "[Security]: "
+labels: ["security", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Do not disclose exploit details publicly.
+        Please report vulnerabilities privately to **security@memproof.dev**.
+  - type: textarea
+    id: context
+    attributes:
+      label: Non-sensitive context
+      description: Provide only high-level context if needed for tracking.
+      placeholder: High-level affected area (no exploit details).

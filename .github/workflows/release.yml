@@ -1,0 +1,177 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - "v*.*.*"
+  workflow_dispatch:
+    inputs:
+      run_publish:
+        description: "Publish artifacts (false = build/verify only)"
+        required: true
+        default: false
+        type: boolean
+
+permissions:
+  contents: write
+
+jobs:
+  verify:
+    name: Verify Release Inputs
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Validate tag vs package versions
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          TS_VERSION=$(node -p "require('./typescript/package.json').version")
+          PY_VERSION=$(python - <<'PY'
+from pathlib import Path
+import re
+text = Path('python/pyproject.toml').read_text()
+m = re.search(r'^version\s*=\s*"([^"]+)"', text, re.MULTILINE)
+print(m.group(1) if m else '')
+PY
+)
+          echo "tag=${TAG_VERSION} ts=${TS_VERSION} py=${PY_VERSION}"
+          test "${TS_VERSION}" = "${TAG_VERSION}"
+          test "${PY_VERSION}" = "${TAG_VERSION}"
+
+  build:
+    name: Build and Test
+    needs: verify
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          cache: npm
+          cache-dependency-path: typescript/package-lock.json
+
+      - name: Install TypeScript dependencies
+        run: npm ci
+        working-directory: typescript
+
+      - name: TypeScript checks
+        run: |
+          npm run typecheck
+          npm test -- --runInBand
+          npm run build
+        working-directory: typescript
+
+      - name: Pack npm artifact
+        run: npm pack
+        working-directory: typescript
+
+      - name: Upload npm artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: npm-package
+          path: typescript/*.tgz
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          python -m pip install -e '.[dev]'
+          python -m pip install build
+        working-directory: python
+
+      - name: Python checks
+        run: |
+          PYTHONPATH=src ruff check src tests
+          PYTHONPATH=src pytest -q
+          PYTHONPATH=src mypy src
+        working-directory: python
+
+      - name: Build Python artifacts
+        run: python -m build
+        working-directory: python
+
+      - name: Upload Python artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: python-dist
+          path: python/dist/*
+
+  publish_npm:
+    name: Publish to npm
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || github.event.inputs.run_publish == 'true')
+    permissions:
+      id-token: write
+      contents: read
+    steps:
+      - name: Download npm package
+        uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: dist
+
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+          registry-url: "https://registry.npmjs.org"
+
+      - name: Publish npm package
+        env:
+          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
+        run: npm publish dist/*.tgz --access public --provenance
+
+  publish_pypi:
+    name: Publish to PyPI
+    needs: build
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v') && (github.event_name == 'push' || github.event.inputs.run_publish == 'true')
+    permissions:
+      id-token: write
+    steps:
+      - name: Download Python artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: dist
+
+      - name: Publish to PyPI
+        uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: dist
+
+  github_release:
+    name: Create GitHub Release
+    needs: [build, publish_npm, publish_pypi]
+    runs-on: ubuntu-latest
+    if: startsWith(github.ref, 'refs/tags/v')
+    steps:
+      - name: Download npm package
+        uses: actions/download-artifact@v4
+        with:
+          name: npm-package
+          path: release-artifacts
+
+      - name: Download python artifacts
+        uses: actions/download-artifact@v4
+        with:
+          name: python-dist
+          path: release-artifacts
+
+      - name: Create release
+        uses: softprops/action-gh-release@v2
+        with:
+          generate_release_notes: true
+          files: release-artifacts/*

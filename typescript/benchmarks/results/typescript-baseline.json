@@ -1,0 +1,45 @@
+{
+  "generated_at": "2026-02-18T01:46:21.933Z",
+  "platform": "darwin",
+  "node_version": "v25.6.1",
+  "iterations": 250,
+  "warmup": 25,
+  "results": {
+    "remember": {
+      "operation": "remember",
+      "iterations": 250,
+      "total_ms": 4.062,
+      "p50_ms": 0.014,
+      "p95_ms": 0.022,
+      "p99_ms": 0.038,
+      "throughput_ops_sec": 61553.07
+    },
+    "update": {
+      "operation": "update",
+      "iterations": 250,
+      "total_ms": 3.878,
+      "p50_ms": 0.011,
+      "p95_ms": 0.022,
+      "p99_ms": 0.13,
+      "throughput_ops_sec": 64458.61
+    },
+    "search": {
+      "operation": "search",
+      "iterations": 250,
+      "total_ms": 5.129,
+      "p50_ms": 0.015,
+      "p95_ms": 0.04,
+      "p99_ms": 0.177,
+      "throughput_ops_sec": 48738.08
+    },
+    "forget": {
+      "operation": "forget",
+      "iterations": 250,
+      "total_ms": 2.8,
+      "p50_ms": 0.01,
+      "p95_ms": 0.017,
+      "p99_ms": 0.028,
+      "throughput_ops_sec": 89273.66
+    }
+  }
+}

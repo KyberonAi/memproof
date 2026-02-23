@@ -1,0 +1,57 @@
+name: Bug report
+description: Report a reproducible defect in Memproof.
+title: "[Bug]: "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for reporting a bug. Please include enough detail for us to reproduce quickly.
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What is happening and what did you expect?
+      placeholder: Briefly describe the defect.
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Reproduction steps
+      description: Exact steps and minimal code/sample data.
+      placeholder: |
+        1. Configure Memproof with ...
+        2. Call ...
+        3. Observe ...
+    validations:
+      required: true
+  - type: textarea
+    id: logs
+    attributes:
+      label: Logs / stack traces
+      description: Paste relevant logs or tracebacks.
+      render: shell
+  - type: input
+    id: version
+    attributes:
+      label: Memproof version
+      placeholder: e.g., 0.2.0
+    validations:
+      required: true
+  - type: dropdown
+    id: sdk
+    attributes:
+      label: SDK
+      options:
+        - Python
+        - TypeScript
+        - Both
+    validations:
+      required: true
+  - type: input
+    id: environment
+    attributes:
+      label: Environment
+      description: OS, runtime versions, and adapter in use.
+      placeholder: macOS 14, Python 3.11, in_memory

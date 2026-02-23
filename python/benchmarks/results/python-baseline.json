@@ -1,0 +1,45 @@
+{
+  "generated_at": "2026-02-18T01:46:24.854690+00:00",
+  "platform": "macOS-26.3-arm64-arm-64bit",
+  "python_version": "3.11.14",
+  "iterations": 250,
+  "warmup": 25,
+  "results": {
+    "remember": {
+      "operation": "remember",
+      "iterations": 250,
+      "total_ms": 14.346,
+      "p50_ms": 0.052,
+      "p95_ms": 0.074,
+      "p99_ms": 0.191,
+      "throughput_ops_sec": 17427.02
+    },
+    "update": {
+      "operation": "update",
+      "iterations": 250,
+      "total_ms": 19.14,
+      "p50_ms": 0.052,
+      "p95_ms": 0.077,
+      "p99_ms": 0.144,
+      "throughput_ops_sec": 13061.73
+    },
+    "search": {
+      "operation": "search",
+      "iterations": 250,
+      "total_ms": 62.963,
+      "p50_ms": 0.23,
+      "p95_ms": 0.243,
+      "p99_ms": 0.323,
+      "throughput_ops_sec": 3970.59
+    },
+    "forget": {
+      "operation": "forget",
+      "iterations": 250,
+      "total_ms": 12.891,
+      "p50_ms": 0.048,
+      "p95_ms": 0.069,
+      "p99_ms": 0.078,
+      "throughput_ops_sec": 19393.87
+    }
+  }
+}

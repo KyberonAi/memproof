@@ -1,0 +1,29 @@
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.venv/
+
+# Node
+node_modules/
+typescript/node_modules/
+
+# Build artifacts
+dist/
+typescript/dist/
+*.egg-info/
+
+# Local databases / runtime artifacts
+*.db
+*.sqlite
+memproof_events.db
+
+# Coverage
+.coverage
+htmlcov/
+coverage/

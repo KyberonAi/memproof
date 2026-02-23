@@ -1,0 +1,182 @@
+---
+title: Event Persistence and Auditing
+description: Configure durable event storage, HMAC signing, and async pipelines for a complete audit trail.
+---
+
+Every memory operation in Memproof emits lifecycle events to an append-only ledger. These events form a tamper-evident audit trail that records what happened, when, and why.
+
+## Event Types
+
+Each operation progresses through a sequence of events:
+
+| Event Type            | Emitted When                                    |
+|-----------------------|-------------------------------------------------|
+| `received`            | Operation enters the control path               |
+| `risk_assessed`       | Risk engine produces a score and level           |
+| `policy_decided`      | Policy engine returns allow/deny/approve/quarantine |
+| `approval_requested`  | Operation is sent to the approval broker         |
+| `provider_attempted`  | Adapter backend call is made                     |
+| `committed`           | Memory successfully persisted                    |
+| `blocked`             | Operation denied or quarantined                  |
+
+## Choosing an Event Store
+
+<Tabs>
+  <Tab title="In-Memory (default)">
+    Events are stored in a Python list. Suitable for development and testing. Data is lost on process exit.
+
+    ```python
+    mp = Memproof(
+        policy="memproof.yaml",
+        event_store="memory",   # this is the default
+    )
+    ```
+  </Tab>
+  <Tab title="SQLite">
+    Events are persisted to a local SQLite database with WAL mode enabled. Suitable for single-node deployments.
+
+    ```python
+    mp = Memproof(
+        policy="memproof.yaml",
+        event_store="sqlite",
+        event_db_path="memproof_events.db",
+    )
+    ```
+
+    The SQLite ledger creates the following schema automatically:
+
+    ```sql
+    CREATE TABLE IF NOT EXISTS events (
+        event_id       TEXT PRIMARY KEY,
+        schema_version TEXT NOT NULL,
+        operation_id   TEXT NOT NULL,
+        event_type     TEXT NOT NULL,
+        timestamp      TEXT NOT NULL,
+        tenant_id      TEXT,
+        project_id     TEXT,
+        payload        TEXT,
+        signature      TEXT
+    );
+    ```
+
+    Indexes are created on `operation_id`, `tenant_id`, `event_type`, and `timestamp`.
+  </Tab>
+</Tabs>
+
+## Event Signing
+
+Enable HMAC-SHA256 signing to make the audit trail tamper-evident. Each event's full JSON payload is signed with a secret key.
+
+```python
+mp = Memproof(
+    policy="memproof.yaml",
+    event_store="sqlite",
+    event_db_path="audit.db",
+    event_signing_enabled=True,
+    event_signing_key="your-secret-key-from-vault",
+)
+```
+
+Signatures are stored in the `signature` column with the format `hmac-sha256:<hex-digest>`.
+
+### Verifying Signatures
+
+```python
+from memproof.events.signer import EventSigner
+
+signer = EventSigner("your-secret-key-from-vault")
+event_data = {"event_id": "evt-abc", "operation_id": "op-123", ...}
+signature = "hmac-sha256:a1b2c3..."
+
+is_valid = signer.verify(event_data, signature)
+```
+
+<Warning>
+Store the signing key in a secrets manager (AWS Secrets Manager, HashiCorp Vault, etc.). If the key is compromised, an attacker could forge valid signatures for fabricated events.
+</Warning>
+
+## Async Event Pipeline
+
+For high-throughput workloads, the async pipeline decouples event emission from the request path using a background flush loop.
+
+```python
+mp = Memproof(
+    policy="memproof.yaml",
+    event_store="sqlite",
+    event_db_path="audit.db",
+    async_events=True,
+)
+
+# Start the background flush task
+await mp.start()
+
+# ... perform operations ...
+
+# On shutdown, drain remaining events
+await mp.stop()
+```
+
+The pipeline uses `emit()` for synchronous write-through (at-least-once guarantee) and `emit_async()` for fire-and-forget telemetry events. Configuration options:
+
+| Parameter                         | Default | Description                          |
+|-----------------------------------|---------|--------------------------------------|
+| `async_events`                    | `False` | Enable the async pipeline            |
+| `async_events_flush_interval`     | `0.5`   | Seconds between background flushes   |
+
+<Note>
+Always call `await mp.stop()` during application shutdown to drain buffered events. Unprocessed events in the queue will be lost if the process exits without stopping.
+</Note>
+
+## Querying Events
+
+The ledger provides cursor-based pagination for event queries:
+
+```python
+events, next_cursor = mp._event_ledger.query(
+    operation_id="op-abc123",      # Filter by operation
+    tenant_id="acme-corp",         # Filter by tenant
+    event_type=EventType.committed,# Filter by type
+    limit=50,                      # Page size
+    cursor=None,                   # Pass next_cursor for pagination
+)
+
+for event in events:
+    print(f"{event.event_type.value} at {event.timestamp}")
+```
+
+You can also retrieve all events for a single operation:
+
+```python
+events = mp._event_ledger.get_events_for_operation("op-abc123")
+```
+
+## Event Payload Structure
+
+Each `OperationEvent` contains:
+
+```python
+class OperationEvent(BaseModel):
+    event_id: str           # "evt-<16 hex chars>"
+    schema_version: str     # e.g. "1.0.0"
+    operation_id: str       # Links all events for one operation
+    event_type: EventType   # One of the 7 event types
+    timestamp: datetime     # UTC timestamp
+    tenant_id: str | None   # From the operation scope
+    project_id: str | None  # From the operation scope
+    payload: dict | None    # Event-specific data
+```
+
+## Schema Versioning
+
+The `schema_version` field on every event enables forward-compatible schema evolution. The default version is `1.0.0`. Override it via config:
+
+```python
+config = MemproofConfig(
+    event_schema_version="2.0.0",
+    # ...
+)
+```
+
+<Tip>
+When evolving the event schema, bump the version and handle old/new formats in your query consumers. The SQLite ledger stores version per-row, so mixed versions can coexist in the same database.
+</Tip>

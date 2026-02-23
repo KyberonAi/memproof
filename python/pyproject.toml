@@ -1,0 +1,48 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "memproof"
+version = "0.2.0"
+description = "Framework-agnostic memory control layer for AI agents"
+requires-python = ">=3.11"
+license = { text = "MIT" }
+dependencies = [
+    "pydantic>=2.10.0",
+    "pyyaml>=6.0",
+    "jsonschema>=4.23.0",
+    "httpx>=0.28.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.0",
+    "pytest-asyncio>=0.24.0",
+    "pytest-cov>=6.0",
+    "ruff>=0.8.0",
+    "mypy>=1.13.0",
+    "types-PyYAML>=6.0.12.20250915",
+    "types-jsonschema>=4.25.1.20250822",
+]
+
+[project.scripts]
+memproof = "memproof.cli:main"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/memproof"]
+
+[tool.hatch.build.targets.wheel.force-include]
+"src/memproof/schemas/memproof-policy.schema.json" = "memproof/schemas/memproof-policy.schema.json"
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"
+testpaths = ["tests"]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+
+[tool.mypy]
+python_version = "3.11"
+strict = true

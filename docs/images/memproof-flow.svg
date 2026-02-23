@@ -1,0 +1,483 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 840 1180" fill="none">
+  <defs>
+    <!-- Background gradient -->
+    <linearGradient id="bgGrad" x1="0" y1="0" x2="840" y2="1180" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#0f172a"/>
+      <stop offset="50%" stop-color="#1e293b"/>
+      <stop offset="100%" stop-color="#0f172a"/>
+    </linearGradient>
+
+    <!-- Node gradients -->
+    <linearGradient id="agentGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="riskGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#14b8a6"/>
+      <stop offset="100%" stop-color="#06b6d4"/>
+    </linearGradient>
+    <linearGradient id="policyGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#6366f1"/>
+      <stop offset="100%" stop-color="#818cf8"/>
+    </linearGradient>
+    <linearGradient id="approvalGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#eab308"/>
+    </linearGradient>
+    <linearGradient id="providerGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#8b5cf6"/>
+      <stop offset="100%" stop-color="#a78bfa"/>
+    </linearGradient>
+    <linearGradient id="ledgerGrad" x1="0" y1="0" x2="1" y2="0">
+      <stop offset="0%" stop-color="#7c3aed"/>
+      <stop offset="50%" stop-color="#a78bfa"/>
+      <stop offset="100%" stop-color="#7c3aed"/>
+    </linearGradient>
+
+    <!-- Decision outcome gradients -->
+    <linearGradient id="allowGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#22c55e"/>
+      <stop offset="100%" stop-color="#10b981"/>
+    </linearGradient>
+    <linearGradient id="denyGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#ef4444"/>
+      <stop offset="100%" stop-color="#f97316"/>
+    </linearGradient>
+    <linearGradient id="quarantineGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#f59e0b"/>
+      <stop offset="100%" stop-color="#eab308"/>
+    </linearGradient>
+    <linearGradient id="approveReqGrad" x1="0" y1="0" x2="1" y2="1">
+      <stop offset="0%" stop-color="#3b82f6"/>
+      <stop offset="100%" stop-color="#60a5fa"/>
+    </linearGradient>
+
+    <!-- Glow filters -->
+    <filter id="glowPurple" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feFlood flood-color="#7c3aed" flood-opacity="0.3" result="c"/>
+      <feComposite in="c" in2="b" operator="in" result="s"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowTeal" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feFlood flood-color="#14b8a6" flood-opacity="0.3" result="c"/>
+      <feComposite in="c" in2="b" operator="in" result="s"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowIndigo" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feFlood flood-color="#6366f1" flood-opacity="0.3" result="c"/>
+      <feComposite in="c" in2="b" operator="in" result="s"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowAmber" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="6" result="b"/>
+      <feFlood flood-color="#f59e0b" flood-opacity="0.3" result="c"/>
+      <feComposite in="c" in2="b" operator="in" result="s"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowGreen" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feFlood flood-color="#22c55e" flood-opacity="0.25" result="c"/>
+      <feComposite in="c" in2="b" operator="in" result="s"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowRed" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feFlood flood-color="#ef4444" flood-opacity="0.25" result="c"/>
+      <feComposite in="c" in2="b" operator="in" result="s"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+    <filter id="glowBlue" x="-20%" y="-20%" width="140%" height="140%">
+      <feGaussianBlur stdDeviation="5" result="b"/>
+      <feFlood flood-color="#3b82f6" flood-opacity="0.25" result="c"/>
+      <feComposite in="c" in2="b" operator="in" result="s"/>
+      <feMerge><feMergeNode in="s"/><feMergeNode in="SourceGraphic"/></feMerge>
+    </filter>
+
+    <!-- Dot pattern -->
+    <pattern id="dots" x="0" y="0" width="20" height="20" patternUnits="userSpaceOnUse">
+      <circle cx="2" cy="2" r="0.6" fill="#334155" opacity="0.4"/>
+    </pattern>
+
+    <!-- Arrow marker -->
+    <marker id="arrowGray" markerWidth="8" markerHeight="6" refX="8" refY="3" orient="auto" markerUnits="strokeWidth">
+      <path d="M0,0 L8,3 L0,6" fill="#475569"/>
+    </marker>
+  </defs>
+
+  <style>
+    text { font-family: 'Inter', 'SF Pro Display', system-ui, -apple-system, sans-serif; }
+    .step-label { font-size: 9px; font-weight: 700; letter-spacing: 0.12em; }
+    .node-title { font-size: 15px; font-weight: 700; }
+    .node-sub { font-size: 10px; font-weight: 500; }
+    .factor-text { font-size: 9px; font-weight: 600; fill: #94a3b8; }
+    .branch-label { font-size: 10px; font-weight: 700; letter-spacing: 0.05em; }
+    .challenge-title { font-size: 12px; font-weight: 700; }
+    .challenge-sub { font-size: 9px; font-weight: 500; }
+    .flow-dash {
+      stroke-dasharray: 5,4;
+      fill: none;
+      stroke-linecap: round;
+      animation: dash-flow 1.2s linear infinite;
+    }
+    .flow-solid { fill: none; stroke-linecap: round; }
+    @keyframes dash-flow {
+      to { stroke-dashoffset: -18; }
+    }
+  </style>
+
+  <!-- ══════════════ BACKGROUND ══════════════ -->
+  <rect width="840" height="1180" fill="url(#bgGrad)"/>
+  <rect width="840" height="1180" fill="url(#dots)"/>
+
+  <!-- Subtle center line -->
+  <line x1="400" y1="0" x2="400" y2="1180" stroke="#1e293b" stroke-width="0.5" opacity="0.4"/>
+
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- ROW 1: MEMORY OPERATION (Agent Input)          -->
+  <!-- ══════════════════════════════════════════════ -->
+  <text x="270" y="30" class="step-label" fill="#7c3aed">STAGE 1</text>
+  <g filter="url(#glowPurple)">
+    <rect x="270" y="36" width="260" height="60" rx="14" fill="url(#agentGrad)" opacity="0.12"/>
+    <rect x="270" y="36" width="260" height="60" rx="14" fill="none" stroke="#7c3aed" stroke-width="1.5"/>
+    <!-- Brain/Memory icon -->
+    <circle cx="303" cy="62" r="12" fill="none" stroke="#c4b5fd" stroke-width="1.4"/>
+    <path d="M297,58 C297,54 303,52 303,56 C303,52 309,54 309,58" fill="none" stroke="#c4b5fd" stroke-width="1.3" stroke-linecap="round"/>
+    <path d="M297,64 C297,68 303,70 303,66 C303,70 309,68 309,64" fill="none" stroke="#c4b5fd" stroke-width="1.3" stroke-linecap="round"/>
+    <text x="326" y="58" class="node-title" fill="#ede9fe">Operation Received</text>
+    <text x="326" y="74" class="node-sub" fill="#a78bfa">remember / update / forget / search</text>
+  </g>
+
+  <!-- Scope/Context side input -->
+  <g opacity="0.7">
+    <rect x="580" y="42" width="130" height="48" rx="10" fill="#7c3aed" opacity="0.08"/>
+    <rect x="580" y="42" width="130" height="48" rx="10" fill="none" stroke="#7c3aed" stroke-width="1" stroke-dasharray="4,3"/>
+    <text x="645" y="60" text-anchor="middle" style="font-size:10px;font-weight:700;fill:#c4b5fd">Scope &amp; Context</text>
+    <text x="645" y="73" text-anchor="middle" style="font-size:8px;fill:#a78bfa;font-weight:500">tenant / project / agent</text>
+    <text x="645" y="83" text-anchor="middle" style="font-size:8px;fill:#a78bfa;font-weight:500">actor / source / timestamp</text>
+    <line x1="580" y1="66" x2="533" y2="66" stroke="#7c3aed" stroke-width="1" stroke-dasharray="3,3" opacity="0.5"/>
+    <polygon points="535,63 529,66 535,69" fill="#7c3aed" opacity="0.5"/>
+  </g>
+
+  <!-- Arrow 1→2 -->
+  <line x1="400" y1="96" x2="400" y2="130" stroke="#7c3aed" stroke-width="1.5" class="flow-dash" opacity="0.5"/>
+  <polygon points="395,126 400,136 405,126" fill="#7c3aed" opacity="0.6"/>
+
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- ROW 2: RISK ASSESSMENT                         -->
+  <!-- ══════════════════════════════════════════════ -->
+  <text x="260" y="134" class="step-label" fill="#14b8a6">STAGE 2</text>
+  <g filter="url(#glowTeal)">
+    <rect x="260" y="140" width="280" height="80" rx="14" fill="url(#riskGrad)" opacity="0.1"/>
+    <rect x="260" y="140" width="280" height="80" rx="14" fill="none" stroke="#14b8a6" stroke-width="1.5"/>
+    <!-- Shield icon -->
+    <path d="M296,155 C296,155 286,159 286,167 C286,175 290,181 296,184 C302,181 306,175 306,167 C306,159 296,155 296,155Z" fill="none" stroke="#5eead4" stroke-width="1.4" stroke-linejoin="round"/>
+    <polyline points="291,167 295,171 302,164" fill="none" stroke="#5eead4" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="318" y="161" class="node-title" fill="#ccfbf1">Risk Assessment</text>
+    <text x="318" y="175" class="node-sub" fill="#2dd4bf">5-factor weighted scoring (0.0 – 1.0)</text>
+    <!-- 5 factor pills -->
+    <rect x="274" y="190" width="60" height="16" rx="8" fill="#14b8a6" opacity="0.15"/>
+    <text x="304" y="201" text-anchor="middle" class="factor-text" fill="#5eead4">op_type</text>
+    <rect x="339" y="190" width="30" height="16" rx="8" fill="#14b8a6" opacity="0.15"/>
+    <text x="354" y="201" text-anchor="middle" class="factor-text" fill="#5eead4">PII</text>
+    <rect x="374" y="190" width="46" height="16" rx="8" fill="#14b8a6" opacity="0.15"/>
+    <text x="397" y="201" text-anchor="middle" class="factor-text" fill="#5eead4">secrets</text>
+    <rect x="425" y="190" width="46" height="16" rx="8" fill="#14b8a6" opacity="0.15"/>
+    <text x="448" y="201" text-anchor="middle" class="factor-text" fill="#5eead4">source</text>
+    <rect x="476" y="190" width="46" height="16" rx="8" fill="#14b8a6" opacity="0.15"/>
+    <text x="499" y="201" text-anchor="middle" class="factor-text" fill="#5eead4">scope</text>
+  </g>
+
+  <!-- Risk level output -->
+  <g opacity="0.7">
+    <rect x="100" y="148" width="110" height="42" rx="10" fill="#14b8a6" opacity="0.08"/>
+    <rect x="100" y="148" width="110" height="42" rx="10" fill="none" stroke="#14b8a6" stroke-width="1" stroke-dasharray="4,3"/>
+    <text x="155" y="166" text-anchor="middle" style="font-size:10px;font-weight:700;fill:#5eead4">Risk Level</text>
+    <text x="155" y="179" text-anchor="middle" style="font-size:8px;fill:#2dd4bf;font-weight:500">low / medium / high / critical</text>
+    <line x1="210" y1="169" x2="257" y2="169" stroke="#14b8a6" stroke-width="1" stroke-dasharray="3,3" opacity="0.5"/>
+    <polygon points="212,166 206,169 212,172" fill="#14b8a6" opacity="0.5"/>
+  </g>
+
+  <!-- Arrow 2→3 -->
+  <line x1="400" y1="220" x2="400" y2="260" stroke="#14b8a6" stroke-width="1.5" class="flow-dash" opacity="0.5"/>
+  <polygon points="395,256 400,266 405,256" fill="#14b8a6" opacity="0.6"/>
+
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- ROW 3: POLICY EVALUATION                       -->
+  <!-- ══════════════════════════════════════════════ -->
+  <text x="270" y="264" class="step-label" fill="#6366f1">STAGE 3</text>
+  <g filter="url(#glowIndigo)">
+    <rect x="270" y="270" width="260" height="72" rx="14" fill="url(#policyGrad)" opacity="0.1"/>
+    <rect x="270" y="270" width="260" height="72" rx="14" fill="none" stroke="#6366f1" stroke-width="1.5"/>
+    <!-- Document/Rules icon -->
+    <rect x="293" y="283" width="16" height="20" rx="2" fill="none" stroke="#a5b4fc" stroke-width="1.3"/>
+    <line x1="297" y1="289" x2="305" y2="289" stroke="#a5b4fc" stroke-width="1"/>
+    <line x1="297" y1="293" x2="305" y2="293" stroke="#a5b4fc" stroke-width="1"/>
+    <line x1="297" y1="297" x2="303" y2="297" stroke="#a5b4fc" stroke-width="1"/>
+    <text x="320" y="293" class="node-title" fill="#e0e7ff">Policy Engine</text>
+    <text x="320" y="307" class="node-sub" fill="#818cf8">YAML rules, priority-ordered, first match wins</text>
+    <!-- Operator pills -->
+    <rect x="285" y="318" width="70" height="14" rx="7" fill="#6366f1" opacity="0.12"/>
+    <text x="320" y="328" text-anchor="middle" style="font-size:8px;font-weight:600;fill:#a5b4fc">10 operators</text>
+    <rect x="362" y="318" width="75" height="14" rx="7" fill="#6366f1" opacity="0.12"/>
+    <text x="400" y="328" text-anchor="middle" style="font-size:8px;font-weight:600;fill:#a5b4fc">all / any match</text>
+    <rect x="444" y="318" width="70" height="14" rx="7" fill="#6366f1" opacity="0.12"/>
+    <text x="479" y="328" text-anchor="middle" style="font-size:8px;font-weight:600;fill:#a5b4fc">idempotency</text>
+  </g>
+
+  <!-- YAML policy side input -->
+  <g opacity="0.7">
+    <rect x="580" y="278" width="130" height="42" rx="10" fill="#6366f1" opacity="0.08"/>
+    <rect x="580" y="278" width="130" height="42" rx="10" fill="none" stroke="#6366f1" stroke-width="1" stroke-dasharray="4,3"/>
+    <text x="645" y="296" text-anchor="middle" style="font-size:10px;font-weight:700;fill:#c7d2fe">memproof.yaml</text>
+    <text x="645" y="309" text-anchor="middle" style="font-size:8px;fill:#a5b4fc;font-weight:500">Policy rules &amp; thresholds</text>
+    <line x1="580" y1="299" x2="533" y2="299" stroke="#6366f1" stroke-width="1" stroke-dasharray="3,3" opacity="0.5"/>
+    <polygon points="535,296 529,299 535,302" fill="#6366f1" opacity="0.5"/>
+  </g>
+
+  <!-- Arrow 3→4 (decision branching) -->
+  <line x1="400" y1="342" x2="400" y2="378" stroke="#6366f1" stroke-width="1.5" class="flow-dash" opacity="0.5"/>
+  <polygon points="395,374 400,384 405,374" fill="#6366f1" opacity="0.6"/>
+
+  <!-- Branching label -->
+  <text x="400" y="400" text-anchor="middle" style="font-size:10px;font-weight:700;fill:#64748b;letter-spacing:0.08em">POLICY DECISION</text>
+
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- ROW 4: DECISION BRANCHING (4 outcomes)         -->
+  <!-- ══════════════════════════════════════════════ -->
+  <text x="48" y="408" class="step-label" fill="#22c55e">STAGE 4</text>
+
+  <!-- Branch lines from center to 4 columns -->
+  <path d="M400,400 C400,412 115,412 115,430" stroke="#22c55e" stroke-width="1.5" class="flow-dash" opacity="0.4"/>
+  <polygon points="110,426 115,436 120,426" fill="#22c55e" opacity="0.5"/>
+  <path d="M400,400 C400,412 310,412 310,430" stroke="#ef4444" stroke-width="1.5" class="flow-dash" opacity="0.4"/>
+  <polygon points="305,426 310,436 315,426" fill="#ef4444" opacity="0.5"/>
+  <path d="M400,400 C400,412 510,412 510,430" stroke="#f59e0b" stroke-width="1.5" class="flow-dash" opacity="0.4"/>
+  <polygon points="505,426 510,436 515,426" fill="#f59e0b" opacity="0.5"/>
+  <path d="M400,400 C400,412 700,412 700,430" stroke="#3b82f6" stroke-width="1.5" class="flow-dash" opacity="0.4"/>
+  <polygon points="695,426 700,436 705,426" fill="#3b82f6" opacity="0.5"/>
+
+
+  <!-- ── ALLOW ── -->
+  <g filter="url(#glowGreen)">
+    <rect x="42" y="438" width="146" height="90" rx="12" fill="url(#allowGrad)" opacity="0.08"/>
+    <rect x="42" y="438" width="146" height="90" rx="12" fill="none" stroke="#22c55e" stroke-width="1.2"/>
+    <text x="115" y="456" text-anchor="middle" class="branch-label" fill="#86efac">ALLOW</text>
+    <line x1="54" y1="462" x2="176" y2="462" stroke="#22c55e" stroke-width="0.5" opacity="0.3"/>
+    <text x="115" y="480" text-anchor="middle" class="challenge-title" fill="#bbf7d0">Proceed</text>
+    <text x="115" y="494" text-anchor="middle" class="challenge-sub" fill="#4ade80">Execute via adapter</text>
+    <text x="115" y="520" text-anchor="middle" style="font-size:18px;fill:#22c55e;opacity:0.6">&#x2192;&#x2192;&#x2192;</text>
+  </g>
+
+  <!-- ── DENY ── -->
+  <g filter="url(#glowRed)">
+    <rect x="237" y="438" width="146" height="90" rx="12" fill="url(#denyGrad)" opacity="0.08"/>
+    <rect x="237" y="438" width="146" height="90" rx="12" fill="none" stroke="#ef4444" stroke-width="1.2"/>
+    <text x="310" y="456" text-anchor="middle" class="branch-label" fill="#fca5a5">DENY</text>
+    <line x1="249" y1="462" x2="371" y2="462" stroke="#ef4444" stroke-width="0.5" opacity="0.3"/>
+    <text x="310" y="480" text-anchor="middle" class="challenge-title" fill="#fef2f2">PolicyDeniedError</text>
+    <text x="310" y="494" text-anchor="middle" class="challenge-sub" fill="#f87171">Operation blocked</text>
+    <!-- X icon -->
+    <line x1="303" y1="508" x2="317" y2="522" stroke="#ef4444" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+    <line x1="317" y1="508" x2="303" y2="522" stroke="#ef4444" stroke-width="2" stroke-linecap="round" opacity="0.5"/>
+  </g>
+
+  <!-- ── QUARANTINE ── -->
+  <g filter="url(#glowAmber)">
+    <rect x="437" y="438" width="146" height="90" rx="12" fill="url(#quarantineGrad)" opacity="0.08"/>
+    <rect x="437" y="438" width="146" height="90" rx="12" fill="none" stroke="#f59e0b" stroke-width="1.2"/>
+    <text x="510" y="456" text-anchor="middle" class="branch-label" fill="#fde68a">QUARANTINE</text>
+    <line x1="449" y1="462" x2="571" y2="462" stroke="#f59e0b" stroke-width="0.5" opacity="0.3"/>
+    <text x="510" y="480" text-anchor="middle" class="challenge-title" fill="#fef9c3">Hold for Review</text>
+    <text x="510" y="494" text-anchor="middle" class="challenge-sub" fill="#fbbf24">Payload quarantined</text>
+    <rect x="473" y="504" width="74" height="14" rx="7" fill="#f59e0b" opacity="0.12"/>
+    <text x="510" y="514" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#fcd34d">manual review</text>
+  </g>
+
+  <!-- ── REQUIRE APPROVAL ── -->
+  <g filter="url(#glowBlue)">
+    <rect x="627" y="438" width="146" height="90" rx="12" fill="url(#approveReqGrad)" opacity="0.08"/>
+    <rect x="627" y="438" width="146" height="90" rx="12" fill="none" stroke="#3b82f6" stroke-width="1.2"/>
+    <text x="700" y="456" text-anchor="middle" class="branch-label" fill="#93c5fd">APPROVAL</text>
+    <line x1="639" y1="462" x2="761" y2="462" stroke="#3b82f6" stroke-width="0.5" opacity="0.3"/>
+    <text x="700" y="480" text-anchor="middle" class="challenge-title" fill="#eff6ff">Attesta / Manual</text>
+    <text x="700" y="494" text-anchor="middle" class="challenge-sub" fill="#60a5fa">Awaiting approval</text>
+    <rect x="652" y="504" width="46" height="14" rx="7" fill="#3b82f6" opacity="0.12"/>
+    <text x="675" y="514" text-anchor="middle" style="font-size:7px;font-weight:600;fill:#93c5fd">approve</text>
+    <rect x="702" y="504" width="34" height="14" rx="7" fill="#3b82f6" opacity="0.12"/>
+    <text x="719" y="514" text-anchor="middle" style="font-size:7px;font-weight:600;fill:#93c5fd">deny</text>
+  </g>
+
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- ROW 5: PROVIDER ATTEMPTED (for ALLOW path)     -->
+  <!-- ══════════════════════════════════════════════ -->
+
+  <!-- Merge allowed paths converge -->
+  <path d="M115,528 C115,560 380,560 400,580" stroke="#22c55e" stroke-width="1" class="flow-solid" opacity="0.3"/>
+  <path d="M700,528 C700,560 420,560 400,580" stroke="#3b82f6" stroke-width="1" class="flow-solid" opacity="0.3"/>
+
+  <!-- Deny & Quarantine go directly to event ledger -->
+  <path d="M310,528 C310,562 360,610 400,770" stroke="#ef4444" stroke-width="1" class="flow-solid" opacity="0.2" stroke-dasharray="4,6"/>
+  <path d="M510,528 C510,562 460,610 400,770" stroke="#f59e0b" stroke-width="1" class="flow-solid" opacity="0.2" stroke-dasharray="4,6"/>
+
+  <text x="305" y="576" class="step-label" fill="#8b5cf6">STAGE 5</text>
+  <g filter="url(#glowPurple)">
+    <rect x="280" y="582" width="240" height="60" rx="14" fill="url(#providerGrad)" opacity="0.1"/>
+    <rect x="280" y="582" width="240" height="60" rx="14" fill="none" stroke="#8b5cf6" stroke-width="1.5"/>
+    <!-- Database/adapter icon -->
+    <ellipse cx="310" cy="604" rx="10" ry="5" fill="none" stroke="#c4b5fd" stroke-width="1.3"/>
+    <line x1="300" y1="604" x2="300" y2="616" stroke="#c4b5fd" stroke-width="1.3"/>
+    <line x1="320" y1="604" x2="320" y2="616" stroke="#c4b5fd" stroke-width="1.3"/>
+    <ellipse cx="310" cy="616" rx="10" ry="5" fill="none" stroke="#c4b5fd" stroke-width="1.3"/>
+    <text x="335" y="604" class="node-title" fill="#ede9fe">Provider Attempted</text>
+    <text x="335" y="620" class="node-sub" fill="#a78bfa">Memory adapter executes operation</text>
+  </g>
+
+  <!-- Adapter side input -->
+  <g opacity="0.7">
+    <rect x="570" y="580" width="140" height="55" rx="10" fill="#8b5cf6" opacity="0.08"/>
+    <rect x="570" y="580" width="140" height="55" rx="10" fill="none" stroke="#8b5cf6" stroke-width="1" stroke-dasharray="4,3"/>
+    <text x="640" y="598" text-anchor="middle" style="font-size:10px;font-weight:700;fill:#c4b5fd">Memory Adapters</text>
+    <text x="640" y="611" text-anchor="middle" style="font-size:8px;fill:#a78bfa;font-weight:500">LangGraph  |  OpenAI Sessions</text>
+    <text x="640" y="623" text-anchor="middle" style="font-size:8px;fill:#a78bfa;font-weight:500">MCP  |  In-Memory</text>
+    <line x1="570" y1="607" x2="523" y2="607" stroke="#8b5cf6" stroke-width="1" stroke-dasharray="3,3" opacity="0.5"/>
+    <polygon points="525,604 519,607 525,610" fill="#8b5cf6" opacity="0.5"/>
+  </g>
+
+  <!-- Arrow 5→6 -->
+  <line x1="400" y1="642" x2="400" y2="678" stroke="#8b5cf6" stroke-width="1.5" class="flow-dash" opacity="0.5"/>
+  <polygon points="395,674 400,684 405,674" fill="#8b5cf6" opacity="0.6"/>
+
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- ROW 6: COMMITTED / BLOCKED OUTCOME             -->
+  <!-- ══════════════════════════════════════════════ -->
+  <text x="240" y="682" class="step-label" fill="#22c55e">STAGE 6</text>
+
+  <!-- COMMITTED -->
+  <g filter="url(#glowGreen)">
+    <rect x="155" y="690" width="190" height="50" rx="25" fill="#22c55e" opacity="0.12"/>
+    <rect x="155" y="690" width="190" height="50" rx="25" fill="none" stroke="#22c55e" stroke-width="1.5"/>
+    <circle cx="190" cy="715" r="10" fill="#22c55e" opacity="0.2"/>
+    <polyline points="185,715 189,719 196,710" fill="none" stroke="#4ade80" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/>
+    <text x="260" y="710" text-anchor="middle" style="font-size:13px;font-weight:800;fill:#bbf7d0;letter-spacing:0.05em">Committed</text>
+    <text x="260" y="726" text-anchor="middle" style="font-size:9px;fill:#4ade80;font-weight:500">Memory persisted</text>
+  </g>
+
+  <!-- BLOCKED -->
+  <g filter="url(#glowRed)">
+    <rect x="465" y="690" width="190" height="50" rx="25" fill="#ef4444" opacity="0.12"/>
+    <rect x="465" y="690" width="190" height="50" rx="25" fill="none" stroke="#ef4444" stroke-width="1.5"/>
+    <circle cx="500" cy="715" r="10" fill="#ef4444" opacity="0.2"/>
+    <line x1="495" y1="710" x2="505" y2="720" stroke="#fca5a5" stroke-width="2" stroke-linecap="round"/>
+    <line x1="505" y1="710" x2="495" y2="720" stroke="#fca5a5" stroke-width="2" stroke-linecap="round"/>
+    <text x="570" y="710" text-anchor="middle" style="font-size:13px;font-weight:800;fill:#fecaca;letter-spacing:0.05em">Blocked</text>
+    <text x="570" y="726" text-anchor="middle" style="font-size:9px;fill:#f87171;font-weight:500">Operation rejected</text>
+  </g>
+
+  <!-- Both converge to event ledger -->
+  <path d="M250,740 C250,765 380,765 400,780" stroke="#22c55e" stroke-width="1" class="flow-solid" opacity="0.3"/>
+  <path d="M560,740 C560,765 420,765 400,780" stroke="#ef4444" stroke-width="1" class="flow-solid" opacity="0.3"/>
+
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- ROW 7: EVENT LEDGER                            -->
+  <!-- ══════════════════════════════════════════════ -->
+  <text x="305" y="788" class="step-label" fill="#7c3aed">AUDIT</text>
+  <g filter="url(#glowPurple)">
+    <rect x="110" y="794" width="580" height="62" rx="14" fill="url(#ledgerGrad)" opacity="0.08"/>
+    <rect x="110" y="794" width="580" height="62" rx="14" fill="none" stroke="#7c3aed" stroke-width="1.5"/>
+    <!-- Lock/chain icon -->
+    <rect x="140" y="810" width="16" height="12" rx="3" fill="none" stroke="#c4b5fd" stroke-width="1.3"/>
+    <path d="M144,810 L144,806 C144,802 152,802 152,806 L152,810" fill="none" stroke="#c4b5fd" stroke-width="1.3"/>
+    <!-- Chain links -->
+    <circle cx="174" cy="818" r="5" fill="none" stroke="#a78bfa" stroke-width="1"/>
+    <circle cx="184" cy="818" r="5" fill="none" stroke="#a78bfa" stroke-width="1"/>
+    <text x="200" y="814" style="font-size:14px;font-weight:700;fill:#ede9fe">HMAC-SHA256 Event Ledger</text>
+    <text x="200" y="832" style="font-size:9px;fill:#a78bfa;font-weight:500">Every stage logged</text>
+    <text x="302" y="832" style="font-size:9px;fill:#475569;font-weight:500">|</text>
+    <text x="314" y="832" style="font-size:9px;fill:#a78bfa;font-weight:500">Tamper-evident signing</text>
+    <text x="432" y="832" style="font-size:9px;fill:#475569;font-weight:500">|</text>
+    <text x="444" y="832" style="font-size:9px;fill:#a78bfa;font-weight:500">Cursor-paginated queries</text>
+    <!-- Immutable badge -->
+    <rect x="588" y="808" width="86" height="22" rx="11" fill="#7c3aed" opacity="0.15"/>
+    <text x="631" y="822" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#c4b5fd;letter-spacing:0.05em">IMMUTABLE</text>
+  </g>
+
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- ROW 8: LIFECYCLE EVENTS                        -->
+  <!-- ══════════════════════════════════════════════ -->
+  <text x="300" y="878" class="step-label" fill="#a78bfa">LIFECYCLE</text>
+
+  <!-- Event flow visualization -->
+  <rect x="140" y="886" width="560" height="68" rx="12" fill="#7c3aed" opacity="0.04"/>
+  <rect x="140" y="886" width="560" height="68" rx="12" fill="none" stroke="#7c3aed" stroke-width="1" stroke-dasharray="4,3"/>
+
+  <!-- 7 event type pills in sequence -->
+  <rect x="155" y="900" width="72" height="20" rx="10" fill="#7c3aed" opacity="0.12"/>
+  <text x="191" y="914" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#c4b5fd">received</text>
+
+  <!-- Arrow -->
+  <text x="234" y="914" text-anchor="middle" style="font-size:10px;fill:#475569">&#x2192;</text>
+
+  <rect x="244" y="900" width="84" height="20" rx="10" fill="#14b8a6" opacity="0.12"/>
+  <text x="286" y="914" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#5eead4">risk_assessed</text>
+
+  <text x="338" y="914" text-anchor="middle" style="font-size:10px;fill:#475569">&#x2192;</text>
+
+  <rect x="348" y="900" width="88" height="20" rx="10" fill="#6366f1" opacity="0.12"/>
+  <text x="392" y="914" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#a5b4fc">policy_decided</text>
+
+  <text x="446" y="914" text-anchor="middle" style="font-size:10px;fill:#475569">&#x2192;</text>
+
+  <rect x="456" y="900" width="74" height="20" rx="10" fill="#f59e0b" opacity="0.12"/>
+  <text x="493" y="914" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#fcd34d">approval_req</text>
+
+  <text x="540" y="914" text-anchor="middle" style="font-size:10px;fill:#475569">&#x2192;</text>
+
+  <rect x="550" y="900" width="62" height="20" rx="10" fill="#8b5cf6" opacity="0.12"/>
+  <text x="581" y="914" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#c4b5fd">provider</text>
+
+  <text x="622" y="914" text-anchor="middle" style="font-size:10px;fill:#475569">&#x2192;</text>
+
+  <rect x="632" y="900" width="54" height="20" rx="10" fill="#22c55e" opacity="0.12"/>
+  <text x="659" y="914" text-anchor="middle" style="font-size:8px;font-weight:700;fill:#4ade80">committed</text>
+
+  <!-- or blocked -->
+  <text x="400" y="944" text-anchor="middle" style="font-size:8px;fill:#64748b;font-weight:500">( approval_requested is optional &amp;mdash; only emitted when policy requires approval )</text>
+
+
+  <!-- ══════════════════════════════════════════════ -->
+  <!-- BOTTOM: SDK PARITY BAR                         -->
+  <!-- ══════════════════════════════════════════════ -->
+  <rect x="140" y="978" width="560" height="56" rx="14" fill="#7c3aed" opacity="0.04"/>
+  <rect x="140" y="978" width="560" height="56" rx="14" fill="none" stroke="#7c3aed" stroke-width="1" opacity="0.3"/>
+
+  <!-- Python pill -->
+  <rect x="220" y="992" width="120" height="28" rx="14" fill="#3b82f6" opacity="0.12"/>
+  <rect x="220" y="992" width="120" height="28" rx="14" fill="none" stroke="#3b82f6" stroke-width="1"/>
+  <text x="280" y="1010" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#93c5fd">Python SDK</text>
+
+  <!-- Equals sign -->
+  <text x="370" y="1012" text-anchor="middle" style="font-size:16px;font-weight:800;fill:#475569">=</text>
+
+  <!-- TypeScript pill -->
+  <rect x="400" y="992" width="140" height="28" rx="14" fill="#22c55e" opacity="0.12"/>
+  <rect x="400" y="992" width="140" height="28" rx="14" fill="none" stroke="#22c55e" stroke-width="1"/>
+  <text x="470" y="1010" text-anchor="middle" style="font-size:11px;font-weight:700;fill:#86efac">TypeScript SDK</text>
+
+  <text x="420" y="1048" text-anchor="middle" style="font-size:10px;font-weight:600;fill:#64748b;letter-spacing:0.06em">SAME PIPELINE &amp;bull; SAME POLICY FILE &amp;bull; NATIVE LIBRARIES</text>
+
+  <!-- ══════════════ BRANDING ══════════════ -->
+  <text x="420" y="1090" text-anchor="middle" style="font-size:22px;font-weight:800;fill:#7c3aed;letter-spacing:0.02em;opacity:0.3">MEMPROOF</text>
+  <text x="420" y="1110" text-anchor="middle" style="font-size:9px;font-weight:600;fill:#475569;letter-spacing:0.1em">MEMORY CONTROL LAYER FOR AI AGENTS</text>
+
+</svg>

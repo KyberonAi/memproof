@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://kyberon.ai/schemas/memory-record.schema.json",
+  "title": "Memory Record",
+  "type": "object",
+  "required": ["memory_id", "content", "scope", "created_at", "updated_at"],
+  "properties": {
+    "memory_id": {
+      "type": "string",
+      "pattern": "^[a-zA-Z0-9._:-]{6,128}$"
+    },
+    "content": {
+      "type": "string",
+      "minLength": 1
+    },
+    "tags": {
+      "type": "array",
+      "items": { "type": "string" },
+      "default": []
+    },
+    "scope": {
+      "type": "object",
+      "required": ["tenant_id", "project_id", "agent_id"],
+      "properties": {
+        "tenant_id": { "type": "string" },
+        "project_id": { "type": "string" },
+        "agent_id": { "type": "string" },
+        "session_id": { "type": "string" },
+        "subject_id": { "type": "string" }
+      },
+      "additionalProperties": false
+    },
+    "metadata": {
+      "type": "object",
+      "additionalProperties": true
+    },
+    "ttl_seconds": {
+      "type": "integer",
+      "minimum": 1
+    },
+    "created_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "updated_at": {
+      "type": "string",
+      "format": "date-time"
+    }
+  },
+  "additionalProperties": false
+}

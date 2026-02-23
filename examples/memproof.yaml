@@ -1,0 +1,111 @@
+version: 0.1.0
+mode: enforce
+
+defaults:
+  on_policy_miss: deny
+  on_adapter_error: quarantine
+  require_idempotency: true
+
+risk_thresholds:
+  low_max: 0.30
+  medium_max: 0.60
+  high_max: 0.80
+  critical_max: 1.00
+
+rules:
+  - id: allow_safe_search
+    description: Allow read/search operations from trusted runtime sources.
+    enabled: true
+    priority: 100
+    action: allow
+    reason_codes: [SAFE_READ_PATH]
+    match: all
+    when:
+      - field: operation_type
+        operator: in
+        value: [search, get]
+      - field: context.source
+        operator: in
+        value: [langgraph, openai_sessions, mcp]
+
+  - id: allow_low_risk_trusted_mutations
+    description: Allow low and medium risk mutations from trusted runtime sources.
+    enabled: true
+    priority: 150
+    action: allow
+    reason_codes: [TRUSTED_LOW_RISK_MUTATION]
+    match: all
+    when:
+      - field: operation_type
+        operator: in
+        value: [remember, update, forget]
+      - field: context.source
+        operator: in
+        value: [langgraph, openai_sessions, mcp]
+      - field: risk_level
+        operator: in
+        value: [low, medium]
+
+  - id: approve_untrusted_medium_mutations
+    description: Require approval for medium risk mutations from untrusted sources.
+    enabled: true
+    priority: 175
+    action: require_approval
+    reason_codes: [UNTRUSTED_MEDIUM_RISK_MUTATION]
+    match: all
+    when:
+      - field: operation_type
+        operator: in
+        value: [remember, update, forget]
+      - field: context.source
+        operator: nin
+        value: [langgraph, openai_sessions, mcp]
+      - field: risk_level
+        operator: in
+        value: [medium]
+
+  - id: approve_high_risk_mutations
+    description: Require approval for high and critical mutations.
+    enabled: true
+    priority: 200
+    action: require_approval
+    reason_codes: [HIGH_RISK_MUTATION]
+    match: all
+    when:
+      - field: operation_type
+        operator: in
+        value: [remember, update, forget]
+      - field: risk_level
+        operator: in
+        value: [high, critical]
+
+  - id: quarantine_sensitive_untrusted
+    description: Quarantine writes with sensitive content from untrusted sources.
+    enabled: true
+    priority: 160
+    action: quarantine
+    reason_codes: [SENSITIVE_UNTRUSTED_SOURCE]
+    match: all
+    when:
+      - field: operation_type
+        operator: in
+        value: [remember, update]
+      - field: context.source
+        operator: nin
+        value: [langgraph, openai_sessions, mcp]
+      - field: content.contains_pii
+        operator: eq
+        value: true
+
+  - id: deny_cross_tenant_ops
+    description: Deny operations when tenant scope integrity check fails.
+    enabled: true
+    priority: 50
+    action: deny
+    reason_codes: [CROSS_TENANT_SCOPE_MISMATCH]
+    match: any
+    when:
+      - field: scope.tenant_id
+        operator: eq
+        value: ""
+

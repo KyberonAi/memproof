@@ -1,0 +1,111 @@
+{
+  "$schema": "https://mintlify.com/docs.json",
+  "theme": "maple",
+  "name": "Memproof",
+  "logo": { "dark": "/logo/dark.svg", "light": "/logo/light.svg" },
+  "favicon": "/favicon.svg",
+  "colors": {
+    "primary": "#7C3AED",
+    "light": "#A78BFA",
+    "dark": "#6D28D9"
+  },
+  "background": {
+    "color": {
+      "light": "#FFFFFF",
+      "dark": "#1A1A1F"
+    }
+  },
+  "fonts": {
+    "heading": { "family": "Space Grotesk", "weight": 700 },
+    "body": { "family": "Inter", "weight": 400 }
+  },
+  "navbar": {
+    "links": [
+      { "label": "GitHub", "href": "https://github.com/kyberon/memproof", "type": "github" }
+    ],
+    "primary": { "label": "Get Started", "href": "/quickstart", "type": "button" }
+  },
+  "navigation": {
+    "tabs": [
+      {
+        "tab": "Documentation",
+        "groups": [
+          {
+            "group": "Getting Started",
+            "pages": ["introduction", "quickstart"]
+          },
+          {
+            "group": "Core Concepts",
+            "pages": [
+              "concepts/architecture",
+              "concepts/control-path",
+              "concepts/policy-engine",
+              "concepts/risk-engine",
+              "concepts/event-ledger"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "API Reference",
+        "groups": [
+          {
+            "group": "API Reference",
+            "pages": [
+              "api-reference/overview",
+              "api-reference/memproof-class",
+              "api-reference/models",
+              "api-reference/errors",
+              "api-reference/config"
+            ]
+          }
+        ]
+      },
+      {
+        "tab": "Guides",
+        "groups": [
+          {
+            "group": "Guides",
+            "pages": [
+              "guides/adapters",
+              "guides/policy-authoring",
+              "guides/approval-flow",
+              "guides/event-persistence",
+              "guides/release-info",
+              "guides/versioning-policy",
+              "guides/production-hardening",
+              "guides/typescript-sdk",
+              "guides/auth-middleware",
+              "guides/content-redaction",
+              "guides/mem0-integration",
+              "guides/policy-hot-reload",
+              "guides/deny-by-default",
+              "guides/performance-operability"
+            ]
+          }
+        ]
+      }
+    ],
+    "global": {}
+  },
+  "announcement": {
+    "title": "Memproof is in early release (v0.2). APIs may change between minor versions.",
+    "url": "/quickstart"
+  },
+  "footer": {
+    "socials": {
+      "github": "https://github.com/kyberon/memproof"
+    }
+  },
+  "branding": false,
+  "layout": "sidenav",
+  "styling": {
+    "codeblocks": {
+      "theme": {
+        "light": "github-light",
+        "dark": "github-dark-dimmed"
+      }
+    }
+  },
+  "feedback": { "thumbsRating": true, "suggestEdit": true, "raiseIssue": true }
+}

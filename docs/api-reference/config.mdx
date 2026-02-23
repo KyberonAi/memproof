@@ -1,0 +1,276 @@
+---
+title: Configuration
+description: MemproofConfig fields, defaults, and environment variable overrides.
+---
+
+# Configuration
+
+`MemproofConfig` is a Pydantic `BaseModel` that holds all configuration for a Memproof instance. You can construct it directly, pass individual keyword arguments to the `Memproof` constructor, or load defaults from environment variables using `load_config()`.
+
+```python
+from memproof import MemproofConfig, load_config
+```
+
+---
+
+## MemproofConfig
+
+```python
+class MemproofConfig(BaseModel):
+    policy_path: str = "memproof.yaml"
+    adapter: str = "in_memory"
+    attesta_enabled: bool = False
+    attesta_url: str = ""
+    attesta_token: str = ""
+    event_schema_version: str = "1.0.0"
+    event_store: str = "memory"
+    event_db_path: str = "memproof_events.db"
+    event_signing_enabled: bool = False
+    event_signing_key: str = ""
+    async_events: bool = False
+    async_events_flush_interval: float = 0.5
+    langgraph_url: str = ""
+    langgraph_api_key: str = ""
+    openai_api_key: str = ""
+    openai_organization: str = ""
+    mcp_server_url: str = ""
+```
+
+### Fields
+
+#### Core
+
+<ParamField path="policy_path" type="str" default='"memproof.yaml"'>
+  Path to the Memproof policy YAML file. This file defines the rules, risk thresholds, and actions that govern memory operations. The path is resolved relative to the current working directory unless an absolute path is provided.
+</ParamField>
+
+<ParamField path="adapter" type="str" default='"in_memory"'>
+  Which memory adapter backend to use. This determines where memories are physically stored.
+
+  Supported values:
+  | Value | Backend |
+  |---|---|
+  | `"in_memory"` | Ephemeral dictionary-backed store. Data is lost when the process exits. Suitable for testing and development. |
+  | `"langgraph"` | LangGraph checkpoint API. Requires `langgraph_url` to be set. |
+  | `"openai_sessions"` | OpenAI Sessions API. Requires `openai_api_key` to be set. |
+  | `"mcp"` | MCP memory server. Requires `mcp_server_url` to be set. |
+</ParamField>
+
+#### Attesta Approval Service
+
+These fields configure the external Attesta approval service, which handles human-in-the-loop approval workflows when the policy engine returns a `require_approval` decision.
+
+<ParamField path="attesta_enabled" type="bool" default="False">
+  Enable integration with the Attesta approval service. When `False`, approval requests are handled by the local `ApprovalBroker` without an external service.
+</ParamField>
+
+<ParamField path="attesta_url" type="str" default='""'>
+  Base URL of the Attesta approval service (e.g., `"https://attesta.example.com/api/v1"`). Only used when `attesta_enabled=True`.
+</ParamField>
+
+<ParamField path="attesta_token" type="str" default='""'>
+  Bearer token for authenticating requests to the Attesta service. Only used when `attesta_enabled=True`.
+</ParamField>
+
+#### Event Ledger
+
+These fields control the immutable event ledger that records every step of every memory operation for auditing and compliance.
+
+<ParamField path="event_schema_version" type="str" default='"1.0.0"'>
+  Schema version written into every `OperationEvent`. Use this to track event format changes across deployments.
+</ParamField>
+
+<ParamField path="event_store" type="str" default='"memory"'>
+  Event ledger backend.
+
+  | Value | Backend |
+  |---|---|
+  | `"memory"` | In-memory event store. Events are lost on process exit. Suitable for testing. |
+  | `"sqlite"` | SQLite-backed persistent store. Events survive process restarts. |
+</ParamField>
+
+<ParamField path="event_db_path" type="str" default='"memproof_events.db"'>
+  File path for the SQLite event database. Only used when `event_store="sqlite"`. The file is created automatically if it does not exist.
+</ParamField>
+
+#### Event Signing
+
+Event signing provides tamper evidence by computing an HMAC signature over each event record before it is persisted.
+
+<ParamField path="event_signing_enabled" type="bool" default="False">
+  Enable HMAC signing of event records. When enabled, each event stored in the ledger includes a cryptographic signature that can be verified later to detect tampering.
+</ParamField>
+
+<ParamField path="event_signing_key" type="str" default='""'>
+  The HMAC secret key used for signing events. Required when `event_signing_enabled=True`. This should be a strong, random secret kept outside of version control.
+</ParamField>
+
+#### Async Event Pipeline
+
+The async event pipeline buffers events in memory and flushes them to the ledger in batches on a background task. This reduces latency on the hot path at the cost of a small window where events could be lost if the process crashes before flushing.
+
+<ParamField path="async_events" type="bool" default="False">
+  Enable the asynchronous event pipeline. When `True`, you must call `await mp.start()` after constructing the `Memproof` instance and `await mp.stop()` during shutdown.
+</ParamField>
+
+<ParamField path="async_events_flush_interval" type="float" default="0.5">
+  Interval in seconds between automatic flushes of the async event buffer. Lower values reduce the data-loss window but increase I/O frequency.
+</ParamField>
+
+#### Adapter Backends
+
+These fields provide connection details for the supported adapter backends. Only the fields relevant to the selected `adapter` value need to be configured.
+
+<ParamField path="langgraph_url" type="str" default='""'>
+  Base URL for the LangGraph checkpoint API (e.g., `"https://langgraph.example.com"`). Required when `adapter="langgraph"`.
+</ParamField>
+
+<ParamField path="langgraph_api_key" type="str" default='""'>
+  API key for authenticating with the LangGraph checkpoint API. Used when `adapter="langgraph"`.
+</ParamField>
+
+<ParamField path="openai_api_key" type="str" default='""'>
+  OpenAI API key. Required when `adapter="openai_sessions"`.
+</ParamField>
+
+<ParamField path="openai_organization" type="str" default='""'>
+  OpenAI organization ID. Optional, used when `adapter="openai_sessions"` to scope requests to a specific organization.
+</ParamField>
+
+<ParamField path="mcp_server_url" type="str" default='""'>
+  URL of the MCP memory server (e.g., `"http://localhost:8200"`). Required when `adapter="mcp"`.
+</ParamField>
+
+---
+
+## Constructing a Config
+
+### Direct Construction
+
+```python
+from memproof import MemproofConfig
+
+config = MemproofConfig(
+    policy_path="./policies/production.yaml",
+    adapter="langgraph",
+    langgraph_url="https://langgraph.example.com",
+    langgraph_api_key="lg-key-abc123",
+    event_store="sqlite",
+    event_db_path="/var/lib/memproof/events.db",
+    event_signing_enabled=True,
+    event_signing_key="hmac-secret-key",
+    attesta_enabled=True,
+    attesta_url="https://attesta.example.com/api/v1",
+    attesta_token="att-token-xyz",
+)
+```
+
+### Passing to Memproof
+
+```python
+from memproof import Memproof, MemproofConfig
+
+config = MemproofConfig(
+    policy_path="./memproof.yaml",
+    adapter="mcp",
+    mcp_server_url="http://localhost:8200",
+)
+
+mp = Memproof(config=config)
+```
+
+### Using Convenience kwargs
+
+If you do not need a separate config object, pass the fields directly to the `Memproof` constructor:
+
+```python
+from memproof import Memproof
+
+mp = Memproof(
+    policy="./memproof.yaml",
+    adapter="openai_sessions",
+    openai_api_key="sk-...",
+    event_store="sqlite",
+)
+```
+
+---
+
+## load_config()
+
+Load a `MemproofConfig` from environment variables with sensible defaults. Every field maps to an environment variable with the `MEMPROOF_` prefix.
+
+```python
+def load_config() -> MemproofConfig
+```
+
+<ResponseField name="return" type="MemproofConfig">
+  A fully populated configuration object.
+</ResponseField>
+
+### Environment Variable Mapping
+
+| Field | Environment Variable | Default |
+|---|---|---|
+| `policy_path` | `MEMPROOF_POLICY_PATH` | `"memproof.yaml"` |
+| `adapter` | `MEMPROOF_ADAPTER` | `"in_memory"` |
+| `attesta_enabled` | `MEMPROOF_ATTESTA_ENABLED` | `"false"` |
+| `attesta_url` | `MEMPROOF_ATTESTA_URL` | `""` |
+| `attesta_token` | `MEMPROOF_ATTESTA_TOKEN` | `""` |
+| `event_schema_version` | `MEMPROOF_EVENT_SCHEMA_VERSION` | `"1.0.0"` |
+| `event_store` | `MEMPROOF_EVENT_STORE` | `"memory"` |
+| `event_db_path` | `MEMPROOF_EVENT_DB_PATH` | `"memproof_events.db"` |
+| `event_signing_enabled` | `MEMPROOF_EVENT_SIGNING_ENABLED` | `"false"` |
+| `event_signing_key` | `MEMPROOF_EVENT_SIGNING_KEY` | `""` |
+| `async_events` | `MEMPROOF_ASYNC_EVENTS` | `"false"` |
+| `async_events_flush_interval` | `MEMPROOF_ASYNC_EVENTS_FLUSH_INTERVAL` | `"0.5"` |
+| `langgraph_url` | `MEMPROOF_LANGGRAPH_URL` | `""` |
+| `langgraph_api_key` | `MEMPROOF_LANGGRAPH_API_KEY` | `""` |
+| `openai_api_key` | `MEMPROOF_OPENAI_API_KEY` | `""` |
+| `openai_organization` | `MEMPROOF_OPENAI_ORGANIZATION` | `""` |
+| `mcp_server_url` | `MEMPROOF_MCP_SERVER_URL` | `""` |
+
+Boolean fields accept `"true"` or `"false"` (case-insensitive). Numeric fields are parsed as floats.
+
+### Example
+
+```bash
+export MEMPROOF_POLICY_PATH="./policies/production.yaml"
+export MEMPROOF_ADAPTER="langgraph"
+export MEMPROOF_LANGGRAPH_URL="https://langgraph.example.com"
+export MEMPROOF_LANGGRAPH_API_KEY="lg-key-abc123"
+export MEMPROOF_EVENT_STORE="sqlite"
+export MEMPROOF_EVENT_DB_PATH="/var/lib/memproof/events.db"
+export MEMPROOF_EVENT_SIGNING_ENABLED="true"
+export MEMPROOF_EVENT_SIGNING_KEY="hmac-secret-key"
+```
+
+```python
+from memproof import Memproof, load_config
+
+config = load_config()
+mp = Memproof(config=config)
+```
+
+---
+
+## Configuration Precedence
+
+When constructing a `Memproof` instance, configuration is resolved in the following order:
+
+1. **Explicit `config` parameter** -- If a `MemproofConfig` is passed to the constructor, it is used directly. All keyword arguments (except `policy_schema_path`) are ignored.
+2. **Constructor keyword arguments** -- If no `config` is passed, a `MemproofConfig` is built from the keyword arguments with their defaults.
+3. **`load_config()`** -- Reads from environment variables. You must call it explicitly and pass the result as the `config` parameter.
+
+```python
+# Option 1: Explicit config object (highest control)
+config = MemproofConfig(adapter="langgraph", langgraph_url="...")
+mp = Memproof(config=config)
+
+# Option 2: Keyword arguments (convenience)
+mp = Memproof(adapter="langgraph", langgraph_url="...")
+
+# Option 3: Environment variables
+config = load_config()
+mp = Memproof(config=config)
+```

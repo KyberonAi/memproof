@@ -1,0 +1,13 @@
+# Default ownership for all files
+* @kyberon/core
+
+# Security-sensitive paths
+/schemas/ @kyberon/security
+/openapi/ @kyberon/security
+/python/src/memproof/events/ @kyberon/security
+/typescript/src/events/ @kyberon/security
+
+# SDK maintainers
+/python/ @kyberon/python
+/typescript/ @kyberon/typescript
+/docs/ @kyberon/docs

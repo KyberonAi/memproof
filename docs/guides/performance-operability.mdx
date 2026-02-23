@@ -1,0 +1,88 @@
+---
+title: Performance and Operability
+description: Baseline latency benchmarks, stress tests, and SLO/observability targets for Memproof.
+---
+
+Phase 3 introduces a concrete performance and operability baseline for Memproof:
+
+- Benchmarks for `remember`, `update`, `search`, and `forget`
+- Stress tests for async event pipelines and in-memory adapters
+- SLO targets and operational metrics to track in production
+
+## Run Baseline Benchmarks
+
+### TypeScript
+
+```bash
+cd typescript
+npm run benchmark -- --iterations 250 --warmup 25
+```
+
+Output:
+
+- `typescript/benchmarks/results/typescript-baseline.json`
+
+### Python
+
+```bash
+cd python
+PYTHONPATH=src python benchmarks/run.py --iterations 250 --warmup 25
+```
+
+Output:
+
+- `python/benchmarks/results/python-baseline.json`
+
+## Stress Tests
+
+These tests validate high-volume behavior for event queuing and adapter CRUD paths:
+
+- TypeScript: `typescript/tests/phase3.stress.test.ts`
+- Python: `python/tests/test_phase3_stress.py`
+
+Run with existing test suites:
+
+```bash
+# TypeScript
+cd typescript && npm test -- --runInBand
+
+# Python
+cd python && PYTHONPATH=src pytest -q
+```
+
+## SLO Targets
+
+These targets are recommended initial SLOs for single-node deployments:
+
+| Metric | Target |
+|---|---|
+| `remember` latency p95 | <= 50 ms |
+| `update` latency p95 | <= 50 ms |
+| `search` latency p95 | <= 80 ms |
+| `forget` latency p95 | <= 40 ms |
+| Control-path success rate | >= 99.9% |
+| Event pipeline dropped events | 0 |
+
+## Metrics to Instrument
+
+Track these metrics in your telemetry system:
+
+- Counters:
+  - `memproof_operations_total{operation,status}`
+  - `memproof_policy_decisions_total{action}`
+  - `memproof_pipeline_dropped_events_total`
+- Histograms:
+  - `memproof_operation_latency_ms{operation}`
+  - `memproof_adapter_latency_ms{provider,operation}`
+  - `memproof_event_flush_batch_size`
+- Gauges:
+  - `memproof_event_queue_depth`
+  - `memproof_pending_approvals`
+
+## CI Execution
+
+Performance baseline workflow:
+
+- `.github/workflows/perf-baseline.yml`
+
+Use `workflow_dispatch` for on-demand runs and compare JSON artifacts between versions.

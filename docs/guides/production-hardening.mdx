@@ -1,0 +1,39 @@
+---
+title: Production Hardening
+description: Deployment guardrails for secure and reliable Memproof operation.
+---
+
+Use this guide before running Memproof in production.
+
+## Security Hardening
+
+- Enable auth hooks for all operations (`remember`, `update`, `forget`, `search`).
+- Keep redaction enabled and test custom redaction patterns for sensitive fields.
+- Use event signing with a key from a secret manager.
+- Use private vulnerability reporting (`SECURITY.md`) and rotate compromised keys quickly.
+
+## Reliability Hardening
+
+- Prefer durable event storage (`event_store=sqlite` or a custom durable ledger).
+- If async events are enabled, ensure graceful shutdown calls (`stop`) to drain queues.
+- Set idempotency keys for client retries on mutating calls.
+- Define incident runbooks for policy denials, quarantine growth, and provider outages.
+
+## Operability Baseline
+
+- Track p95/p99 latency by operation (`remember`, `update`, `search`, `forget`).
+- Monitor event queue depth and dropped events.
+- Monitor approval backlog and blocked/quarantined rates.
+- Run benchmark workflows periodically (`perf-baseline.yml`).
+
+## Change Management
+
+- Require CI gates before merge (`ci.yml`).
+- Require reviewed PRs for policy/schema/event pipeline changes.
+- Keep release and deprecation notes current (`CHANGELOG.md`, `VERSIONING.md`).
+
+## Release Governance
+
+- Use tag-driven releases (`vX.Y.Z`) through `release.yml`.
+- Verify package version parity before publish.
+- Enable branch protection and required checks on default branch.
