@@ -8,45 +8,17 @@ Memproof is a framework-agnostic memory control layer for AI agents. It does not
 
 **Version:** 0.3.0
 
-## Build & Development Commands
+## Commands
 
-### TypeScript SDK (`typescript/`)
-
-```bash
-npm install                                    # install deps
-npm run build                                  # build ESM + CJS to dist/
-npm run typecheck                              # tsc --noEmit
-npm test -- --runInBand                        # run all tests (Jest, ESM)
-npm test -- --runInBand -t "test name"         # run single test by name
-npm run benchmark -- --iterations 250 --warmup 25  # perf benchmarks
-npm run clean                                  # rm -rf dist/
+```
+make all         run lint + typecheck + test for both SDKs
+make test        run tests for both SDKs
+make lint        run linters for both SDKs
+make typecheck   run type checkers for both SDKs
 ```
 
-- Tests use Jest with `ts-jest` ESM preset and `--experimental-vm-modules` (configured in npm `test` script)
-- Test files: `typescript/tests/*.test.ts`
-- Dual build: ESM (`dist/esm/`) + CJS (`dist/cjs/`)
-
-### Python SDK (`python/`)
-
-**Important:** System Python is 3.9 but this project requires 3.11+. Always use the venv.
-
-```bash
-source .venv/bin/activate                      # use existing venv (Python 3.11)
-pip install -e '.[dev]'                        # install with dev deps
-PYTHONPATH=src pytest -q                       # run all tests
-PYTHONPATH=src pytest -q tests/test_auth.py    # run single test file
-PYTHONPATH=src pytest -q -k "test_name"        # run single test by name
-PYTHONPATH=src ruff check src tests            # lint
-PYTHONPATH=src mypy src                        # type check (strict)
-PYTHONPATH=src python benchmarks/run.py --iterations 250 --warmup 25  # benchmarks
-python -m memproof policy validate --file ../examples/memproof.yaml   # CLI
-```
-
-- **PYTHONPATH=src is required** for all Python commands
-- If venv is not activated, prefix commands with `.venv/bin/python` instead of `python`
-- Tests use `pytest-asyncio` with `asyncio_mode = "auto"`
-- Test files: `python/tests/test_*.py`
-- Linting: Ruff (line-length 100, py311 target). Type checking: mypy strict mode.
+- Python: see `python/CLAUDE.md` for make targets
+- TypeScript: see `typescript/CLAUDE.md` for npm scripts
 
 ### CI Gates (`.github/workflows/ci.yml`)
 

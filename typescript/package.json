@@ -30,7 +30,8 @@
     "typecheck": "tsc --noEmit",
     "test": "node --experimental-vm-modules node_modules/.bin/jest",
     "benchmark": "npm run build && node benchmarks/run.mjs",
-    "clean": "rm -rf dist"
+    "clean": "rm -rf dist",
+    "all": "npm run typecheck && npm test -- --runInBand"
   },
   "engines": {
     "node": ">=18"
@@ -46,7 +47,7 @@
     "policy",
     "approval"
   ],
-  "license": "Apache-2.0",
+  "license": "MIT",
   "dependencies": {
     "@kyberonai/trailproof": "^0.1.0",
     "js-yaml": "^4.1.0"
