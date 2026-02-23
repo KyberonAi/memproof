@@ -6,7 +6,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 Memproof is a framework-agnostic memory control layer for AI agents. It does not replace memory backends — it sits in front of them to enforce policy, approval, and provenance for memory operations (`remember`, `update`, `forget`, `search`). Ships dual SDKs in Python and TypeScript with full feature parity.
 
-**Version:** 0.2.0
+**Version:** 0.3.0
 
 ## Build & Development Commands
 

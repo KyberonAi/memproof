@@ -1,6 +1,6 @@
 {
   "name": "@kyberon/memproof",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Framework-agnostic memory control layer for AI agents",
   "type": "module",
   "main": "./dist/cjs/index.js",
