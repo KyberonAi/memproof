@@ -1,0 +1,94 @@
+{
+  "$comment": "Shared test vectors for cross-SDK parity validation. Both Python and TypeScript SDKs should produce events matching these shapes.",
+  "event_type_values": [
+    "memproof.pipeline.received",
+    "memproof.pipeline.risk_assessed",
+    "memproof.pipeline.policy_decided",
+    "memproof.pipeline.approval_requested",
+    "memproof.pipeline.provider_attempted",
+    "memproof.pipeline.committed",
+    "memproof.pipeline.blocked"
+  ],
+  "pipeline_sequences": {
+    "allow_path": [
+      "memproof.pipeline.received",
+      "memproof.pipeline.risk_assessed",
+      "memproof.pipeline.policy_decided",
+      "memproof.pipeline.provider_attempted",
+      "memproof.pipeline.committed"
+    ],
+    "deny_path": [
+      "memproof.pipeline.received",
+      "memproof.pipeline.risk_assessed",
+      "memproof.pipeline.policy_decided",
+      "memproof.pipeline.blocked"
+    ],
+    "approval_path": [
+      "memproof.pipeline.received",
+      "memproof.pipeline.risk_assessed",
+      "memproof.pipeline.policy_decided",
+      "memproof.pipeline.approval_requested"
+    ],
+    "quarantine_path": [
+      "memproof.pipeline.received",
+      "memproof.pipeline.risk_assessed",
+      "memproof.pipeline.policy_decided",
+      "memproof.pipeline.blocked"
+    ]
+  },
+  "payload_shapes": {
+    "received": {
+      "required": ["operation_id", "schema_version", "operation_type"],
+      "optional": ["project_id"]
+    },
+    "risk_assessed": {
+      "required": ["operation_id", "schema_version", "operation_type", "score", "level"],
+      "optional": ["project_id"]
+    },
+    "policy_decided": {
+      "required": ["operation_id", "schema_version", "operation_type", "action"],
+      "optional": ["project_id", "reason_codes"]
+    },
+    "committed": {
+      "required": ["operation_id", "schema_version", "operation_type"],
+      "optional": ["project_id", "approval"]
+    },
+    "blocked": {
+      "required": ["operation_id", "schema_version", "operation_type"],
+      "optional": ["project_id", "approval"]
+    }
+  },
+  "field_expectations": {
+    "actor_id": {
+      "description": "Must be present on every event, sourced from OperationContext.actor_id",
+      "fallback": "system"
+    },
+    "tenant_id": {
+      "description": "Must be present on every event, sourced from MemoryScope.tenant_id",
+      "fallback": "default"
+    },
+    "trace_id": {
+      "description": "Must equal the Memproof operation_id, correlating all events for one operation"
+    },
+    "hash": {
+      "description": "SHA-256 hash chain link, non-empty on every event"
+    },
+    "prev_hash": {
+      "description": "SHA-256 hash of previous event; genesis event uses 64 zeros"
+    }
+  },
+  "config_env_vars": {
+    "MEMPROOF_TRAIL_STORE": {
+      "values": ["memory", "jsonl"],
+      "default": "memory"
+    },
+    "MEMPROOF_TRAIL_STORE_PATH": {
+      "description": "File path for JSONL store",
+      "default": null
+    },
+    "MEMPROOF_TRAIL_SIGNING_KEY": {
+      "description": "HMAC-SHA256 signing key",
+      "default": null
+    }
+  }
+}

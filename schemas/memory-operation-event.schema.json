@@ -1,108 +1,118 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://kyberon.ai/schemas/memory-operation-event.schema.json",
-  "title": "Memory Operation Event",
+  "title": "Memory Operation Event (TrailEvent)",
+  "description": "Schema for Memproof audit trail events stored via Trailproof. Each event is a link in a SHA-256 hash chain.",
   "type": "object",
   "required": [
     "event_id",
-    "schema_version",
-    "operation_id",
     "event_type",
-    "operation_type",
     "timestamp",
-    "scope",
-    "decision"
+    "actor_id",
+    "tenant_id",
+    "payload",
+    "prev_hash",
+    "hash"
   ],
   "properties": {
     "event_id": {
       "type": "string",
-      "pattern": "^[a-zA-Z0-9._:-]{8,128}$"
-    },
-    "schema_version": {
-      "type": "string",
-      "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$"
-    },
-    "operation_id": {
-      "type": "string"
+      "format": "uuid",
+      "description": "Unique event identifier (UUID v4)"
     },
     "event_type": {
       "type": "string",
       "enum": [
-        "received",
-        "risk_assessed",
-        "policy_decided",
-        "approval_requested",
-        "provider_attempted",
-        "committed",
-        "blocked"
-      ]
-    },
-    "operation_type": {
-      "type": "string",
-      "enum": ["remember", "update", "forget", "search", "get"]
+        "memproof.pipeline.received",
+        "memproof.pipeline.risk_assessed",
+        "memproof.pipeline.policy_decided",
+        "memproof.pipeline.approval_requested",
+        "memproof.pipeline.provider_attempted",
+        "memproof.pipeline.committed",
+        "memproof.pipeline.blocked"
+      ],
+      "description": "Namespaced pipeline stage identifier"
     },
     "timestamp": {
       "type": "string",
-      "format": "date-time"
+      "format": "date-time",
+      "description": "ISO-8601 timestamp of event creation"
     },
-    "scope": {
-      "type": "object",
-      "required": ["tenant_id", "project_id", "agent_id"],
-      "properties": {
-        "tenant_id": { "type": "string" },
-        "project_id": { "type": "string" },
-        "agent_id": { "type": "string" },
-        "session_id": { "type": "string" }
-      },
-      "additionalProperties": false
+    "actor_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Identity of who performed the action"
     },
-    "decision": {
-      "type": "object",
-      "required": ["action", "reason_codes"],
-      "properties": {
-        "action": {
-          "type": "string",
-          "enum": ["allow", "deny", "require_approval", "quarantine"]
-        },
-        "reason_codes": {
-          "type": "array",
-          "items": { "type": "string" }
-        },
-        "matched_rule_ids": {
-          "type": "array",
-          "items": { "type": "string" }
-        }
-      },
-      "additionalProperties": false
-    },
-    "risk_assessment": {
-      "type": "object",
-      "properties": {
-        "score": { "type": "number", "minimum": 0, "maximum": 1 },
-        "level": {
-          "type": "string",
-          "enum": ["low", "medium", "high", "critical"]
-        },
-        "factors": {
-          "type": "array",
-          "items": {
-            "type": "object",
-            "required": ["name", "contribution"],
-            "properties": {
-              "name": { "type": "string" },
-              "contribution": { "type": "number", "minimum": 0, "maximum": 1 },
-              "description": { "type": "string" },
-              "evidence": { "type": "string" }
-            },
-            "additionalProperties": false
-          }
-        }
-      },
-      "additionalProperties": true
+    "tenant_id": {
+      "type": "string",
+      "minLength": 1,
+      "description": "Tenant isolation key"
     },
     "payload": {
       "type": "object",
+      "required": ["operation_id", "schema_version"],
+      "properties": {
+        "operation_id": {
+          "type": "string",
+          "description": "Memproof operation ID this event belongs to"
+        },
+        "schema_version": {
+          "type": "string",
+          "pattern": "^[0-9]+\\.[0-9]+\\.[0-9]+$",
+          "description": "Memproof event schema version"
+        },
+        "project_id": {
+          "type": "string",
+          "description": "Project within the tenant"
+        },
+        "operation_type": {
+          "type": "string",
+          "enum": ["remember", "update", "forget", "search", "get"],
+          "description": "Type of memory operation"
+        },
+        "score": {
+          "type": "number",
+          "minimum": 0,
+          "maximum": 1,
+          "description": "Risk score (on risk_assessed events)"
+        },
+        "level": {
+          "type": "string",
+          "enum": ["low", "medium", "high", "critical"],
+          "description": "Risk level (on risk_assessed events)"
+        },
+        "action": {
+          "type": "string",
+          "enum": ["allow", "deny", "require_approval", "quarantine"],
+          "description": "Policy decision action (on policy_decided events)"
+        },
+        "reason_codes": {
+          "type": "array",
+          "items": { "type": "string" },
+          "description": "Policy reason codes (on policy_decided events)"
+        }
+      },
       "additionalProperties": true
+    },
+    "prev_hash": {
+      "type": "string",
+      "description": "SHA-256 hash of the previous event in the chain (genesis: 64 zeros)"
+    },
+    "hash": {
+      "type": "string",
+      "description": "SHA-256 hash of this event"
+    },
+    "trace_id": {
+      "type": "string",
+      "description": "Cross-system correlation ID (== operation_id for Memproof)"
+    },
+    "session_id": {
+      "type": ["string", "null"],
+      "description": "Optional session grouping ID"
+    },
+    "signature": {
+      "type": ["string", "null"],
+      "description": "Optional HMAC-SHA256 signature when signing key is configured"
     }
   },
   "additionalProperties": false
