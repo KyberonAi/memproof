@@ -21,7 +21,7 @@
   },
   "navbar": {
     "links": [
-      { "label": "GitHub", "href": "https://github.com/kyberon/memproof", "type": "github" }
+      { "label": "GitHub", "href": "https://github.com/KyberonAi/memproof", "type": "github" }
     ],
     "primary": { "label": "Get Started", "href": "/quickstart", "type": "button" }
   },
@@ -89,12 +89,12 @@
     "global": {}
   },
   "announcement": {
-    "title": "Memproof is in early release (v0.2). APIs may change between minor versions.",
+    "title": "Memproof is in early release (v0.3). APIs may change between minor versions.",
     "url": "/quickstart"
   },
   "footer": {
     "socials": {
-      "github": "https://github.com/kyberon/memproof"
+      "github": "https://github.com/KyberonAi/memproof"
     }
   },
   "branding": false,

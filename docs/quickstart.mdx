@@ -5,9 +5,18 @@ description: Install Memproof and run your first policy-controlled memory operat
 
 ## Installation
 
-```bash
-pip install memproof
-```
+<Tabs>
+  <Tab title="Python">
+    ```bash
+    pip install memproof
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```bash
+    npm install @kyberon/memproof
+    ```
+  </Tab>
+</Tabs>
 
 ## 1. Create a Policy File
 
@@ -80,102 +89,204 @@ rules:
 
 ## 2. Initialize Memproof
 
-```python
-import asyncio
-from memproof import Memproof
+<Tabs>
+  <Tab title="Python">
+    ```python
+    import asyncio
+    from memproof import Memproof
 
-async def main():
-    mp = Memproof(policy="./memproof.yaml")
+    async def main():
+        mp = Memproof(policy="./memproof.yaml")
 
-    # Create a memory
-    result = await mp.remember(
-        content="user prefers dark mode",
-        scope={
-            "tenant_id": "acme-corp",
-            "project_id": "chatbot",
-            "agent_id": "assistant-1",
-        },
-        context={
-            "actor_type": "agent",
-            "actor_id": "assistant-1",
-            "source": "langgraph",
-            "timestamp": "2026-01-15T10:30:00Z",
-        },
-        tags=["preference", "ui"],
-    )
+        # Create a memory
+        result = await mp.remember(
+            content="user prefers dark mode",
+            scope={
+                "tenant_id": "acme-corp",
+                "project_id": "chatbot",
+                "agent_id": "assistant-1",
+            },
+            context={
+                "actor_type": "agent",
+                "actor_id": "assistant-1",
+                "source": "langgraph",
+                "timestamp": "2026-01-15T10:30:00Z",
+            },
+            tags=["preference", "ui"],
+        )
 
-    print(f"Status: {result.status}")           # committed
-    print(f"Decision: {result.decision.action}") # allow
-    print(f"Risk: {result.risk_assessment.level}")  # low
-    print(f"Memory ID: {result.memory.memory_id}")
+        print(f"Status: {result.status}")           # committed
+        print(f"Decision: {result.decision.action}") # allow
+        print(f"Risk: {result.risk_assessment.level}")  # low
+        print(f"Memory ID: {result.memory.memory_id}")
 
-    # Read it back
-    memory = await mp.get(result.memory.memory_id)
-    print(f"Content: {memory.content}")
+        # Read it back
+        memory = await mp.get(result.memory.memory_id)
+        print(f"Content: {memory.content}")
 
-    # Search
-    search = await mp.search(
-        query="dark mode",
-        scope={"tenant_id": "acme-corp", "project_id": "chatbot", "agent_id": "assistant-1"},
-        context={"actor_type": "agent", "actor_id": "assistant-1",
-                 "source": "langgraph", "timestamp": "2026-01-15T10:31:00Z"},
-    )
-    print(f"Found {len(search.hits)} results")
+        # Search
+        search = await mp.search(
+            query="dark mode",
+            scope={"tenant_id": "acme-corp", "project_id": "chatbot", "agent_id": "assistant-1"},
+            context={"actor_type": "agent", "actor_id": "assistant-1",
+                     "source": "langgraph", "timestamp": "2026-01-15T10:31:00Z"},
+        )
+        print(f"Found {len(search.hits)} results")
 
-asyncio.run(main())
-```
+    asyncio.run(main())
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    import { Memproof } from "@kyberon/memproof";
+
+    const mp = new Memproof({ policy: "./memproof.yaml" });
+
+    // Create a memory
+    const result = await mp.remember({
+      content: "user prefers dark mode",
+      scope: {
+        tenantId: "acme-corp",
+        projectId: "chatbot",
+        agentId: "assistant-1",
+      },
+      context: {
+        actorType: "agent",
+        actorId: "assistant-1",
+        source: "langgraph",
+        timestamp: "2026-01-15T10:30:00Z",
+      },
+      tags: ["preference", "ui"],
+    });
+
+    console.log(`Status: ${result.status}`);           // committed
+    console.log(`Decision: ${result.decision.action}`); // allow
+    console.log(`Risk: ${result.riskAssessment.level}`);  // low
+    console.log(`Memory ID: ${result.memory.memoryId}`);
+
+    // Read it back
+    const memory = await mp.get(result.memory.memoryId);
+    console.log(`Content: ${memory.content}`);
+
+    // Search
+    const search = await mp.search({
+      query: "dark mode",
+      scope: { tenantId: "acme-corp", projectId: "chatbot", agentId: "assistant-1" },
+      context: { actorType: "agent", actorId: "assistant-1",
+                 source: "langgraph", timestamp: "2026-01-15T10:31:00Z" },
+    });
+    console.log(`Found ${search.hits.length} results`);
+    ```
+  </Tab>
+</Tabs>
 
 ## 3. Handle Policy Decisions
 
-```python
-from memproof import Memproof, PolicyDeniedError, QuarantinedError
+<Tabs>
+  <Tab title="Python">
+    ```python
+    from memproof import Memproof, PolicyDeniedError, QuarantinedError
 
-mp = Memproof(policy="./memproof.yaml")
+    mp = Memproof(policy="./memproof.yaml")
 
-try:
-    result = await mp.remember(
-        content="some sensitive data",
-        scope=scope,
-        context=context,
-    )
-    if result.status == "pending_approval":
-        print(f"Waiting for approval: {result.operation_id}")
-        # Later: await mp.approve(result.operation_id, actor_id="admin-1")
-    else:
-        print(f"Committed: {result.memory.memory_id}")
+    try:
+        result = await mp.remember(
+            content="some sensitive data",
+            scope=scope,
+            context=context,
+        )
+        if result.status == "pending_approval":
+            print(f"Waiting for approval: {result.operation_id}")
+            # Later: await mp.approve(result.operation_id, actor_id="admin-1")
+        else:
+            print(f"Committed: {result.memory.memory_id}")
 
-except PolicyDeniedError as e:
-    print(f"Blocked by policy: {e.code}")
+    except PolicyDeniedError as e:
+        print(f"Blocked by policy: {e.code}")
 
-except QuarantinedError as e:
-    print(f"Quarantined for review: {e.details}")
-```
+    except QuarantinedError as e:
+        print(f"Quarantined for review: {e.details}")
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    import { Memproof, PolicyDeniedError, QuarantinedError } from "@kyberon/memproof";
+
+    const mp = new Memproof({ policy: "./memproof.yaml" });
+
+    try {
+      const result = await mp.remember({ content: "some sensitive data", scope, context });
+      if (result.status === "pending_approval") {
+        console.log(`Waiting for approval: ${result.operationId}`);
+        // Later: await mp.approve(result.operationId, "admin-1");
+      } else {
+        console.log(`Committed: ${result.memory.memoryId}`);
+      }
+    } catch (e) {
+      if (e instanceof PolicyDeniedError) {
+        console.log(`Blocked by policy: ${e.code}`);
+      } else if (e instanceof QuarantinedError) {
+        console.log(`Quarantined for review: ${e.details}`);
+      }
+    }
+    ```
+  </Tab>
+</Tabs>
 
 ## 4. Use a Real Adapter
 
-```python
-# LangGraph
-mp = Memproof(
-    policy="./memproof.yaml",
-    adapter="langgraph",
-    langgraph_url="http://localhost:8123",
-    langgraph_api_key="your-key",
-)
+<Tabs>
+  <Tab title="Python">
+    ```python
+    # LangGraph
+    mp = Memproof(
+        policy="./memproof.yaml",
+        adapter="langgraph",
+        langgraph_url="http://localhost:8123",
+        langgraph_api_key="your-key",
+    )
 
-# OpenAI Sessions
-mp = Memproof(
-    policy="./memproof.yaml",
-    adapter="openai_sessions",
-    openai_api_key="sk-...",
-)
+    # OpenAI Sessions
+    mp = Memproof(
+        policy="./memproof.yaml",
+        adapter="openai_sessions",
+        openai_api_key="sk-...",
+    )
 
-# MCP Memory Server
-mp = Memproof(
-    policy="./memproof.yaml",
-    adapter="mcp",
-    mcp_server_url="http://localhost:3333",
-)
-```
+    # MCP Memory Server
+    mp = Memproof(
+        policy="./memproof.yaml",
+        adapter="mcp",
+        mcp_server_url="http://localhost:3333",
+    )
+    ```
+  </Tab>
+  <Tab title="TypeScript">
+    ```typescript
+    // LangGraph
+    const mp = new Memproof({
+      policy: "./memproof.yaml",
+      adapter: "langgraph",
+      langgraphUrl: "http://localhost:8123",
+      langgraphApiKey: "your-key",
+    });
+
+    // OpenAI Sessions
+    const mp = new Memproof({
+      policy: "./memproof.yaml",
+      adapter: "openai_sessions",
+      openaiApiKey: "sk-...",
+    });
+
+    // MCP Memory Server
+    const mp = new Memproof({
+      policy: "./memproof.yaml",
+      adapter: "mcp",
+      mcpServerUrl: "http://localhost:3333",
+    });
+    ```
+  </Tab>
+</Tabs>
 
 ## Next Steps
 

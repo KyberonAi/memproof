@@ -6,7 +6,7 @@ description: Baseline latency benchmarks, stress tests, and SLO/observability ta
 Phase 3 introduces a concrete performance and operability baseline for Memproof:
 
 - Benchmarks for `remember`, `update`, `search`, and `forget`
-- Stress tests for async event pipelines and in-memory adapters
+- Stress tests for Trailproof audit trail and in-memory adapters
 - SLO targets and operational metrics to track in production
 
 ## Run Baseline Benchmarks
@@ -35,7 +35,7 @@ Output:
 
 ## Stress Tests
 
-These tests validate high-volume behavior for event queuing and adapter CRUD paths:
+These tests validate high-volume behavior for audit trail emission and adapter CRUD paths:
 
 - TypeScript: `typescript/tests/phase3.stress.test.ts`
 - Python: `python/tests/test_phase3_stress.py`
@@ -61,7 +61,7 @@ These targets are recommended initial SLOs for single-node deployments:
 | `search` latency p95 | <= 80 ms |
 | `forget` latency p95 | <= 40 ms |
 | Control-path success rate | >= 99.9% |
-| Event pipeline dropped events | 0 |
+| Audit trail verification failures | 0 |
 
 ## Metrics to Instrument
 
@@ -70,13 +70,13 @@ Track these metrics in your telemetry system:
 - Counters:
   - `memproof_operations_total{operation,status}`
   - `memproof_policy_decisions_total{action}`
-  - `memproof_pipeline_dropped_events_total`
+  - `memproof_audit_trail_verification_failures_total`
 - Histograms:
   - `memproof_operation_latency_ms{operation}`
   - `memproof_adapter_latency_ms{provider,operation}`
-  - `memproof_event_flush_batch_size`
+  - `memproof_audit_trail_events_total`
 - Gauges:
-  - `memproof_event_queue_depth`
+  - `memproof_audit_trail_size`
   - `memproof_pending_approvals`
 
 ## CI Execution

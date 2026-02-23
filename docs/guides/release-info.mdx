@@ -3,24 +3,26 @@ title: Release Info
 description: Current open-source release status, quality gates, and readiness details.
 ---
 
-As of **February 18, 2026**, Memproof is **release-ready for OSS beta**.
+## Current Version
 
-## Phase Status
+**v0.3.0** — Released February 23, 2026
 
-| Phase | Scope | Status |
-|---|---|---|
-| Phase 0 | Security and correctness | Complete |
-| Phase 1 | Governance and legal baseline | Complete |
-| Phase 2 | Quality gates and CI | Complete |
-| Phase 3 | Performance and operability baseline | Complete |
-| Phase 4 | Launch/adoption hardening | Complete (foundations) |
+### What's New in v0.3.0
+
+- **Trailproof Audit Trail** — Replaced custom event system (EventLedger, EventSigner, AsyncEventPipeline) with [Trailproof](https://trailproof.kyberon.dev/docs/introduction) for tamper-evident audit trails with SHA-256 hash chains and HMAC signing
+- New public API methods: `verify_audit_trail()` / `verifyAuditTrail()` and `query_audit_trail()` / `queryAuditTrail()`
+- Simplified configuration: `trail_store`, `trail_store_path`, `trail_signing_key`
+- Removed `start()` / `stop()` lifecycle methods (no longer needed)
+- Added Makefiles following kyberon-workflow convention
+
+See [CHANGELOG.md](https://github.com/KyberonAi/memproof/blob/main/CHANGELOG.md) for full details.
 
 ## Quality and Security Gates
 
 Latest gate results:
 
-- TypeScript: `typecheck`, `test`, `build`, `npm audit` passed (`74` tests)
-- Python: `ruff`, `pytest`, `mypy`, `pip-audit` passed (`98` tests)
+- TypeScript: `typecheck`, `test`, `build`, `npm audit` passed (`68` tests)
+- Python: `ruff`, `pytest`, `mypy`, `pip-audit` passed (`90` tests)
 
 CI enforcement:
 
@@ -37,16 +39,6 @@ Run profile: 250 iterations, 25 warmup, in-memory adapter.
 | TypeScript | 0.022 ms | 0.022 ms | 0.040 ms | 0.017 ms |
 | Python | 0.074 ms | 0.077 ms | 0.243 ms | 0.069 ms |
 
-## Release Artifacts
-
-- Readiness report: `release-readiness.md`
-- Performance report: `phase3-performance-report.md`
-- Security report: `security_best_practices_report.md`
-- Roadmap: `ROADMAP.md`
-- Release process: `RELEASE.md`
-- Versioning policy: `VERSIONING.md`
-- Support policy: `SUPPORT.md`
-
 ## Notes
 
-This status is for OSS beta readiness. Remaining work is mainly operational hardening (credential setup, branch protection enforcement, and supply-chain enhancements).
+This is an OSS beta release. APIs may change between minor versions. See [Versioning Policy](/guides/versioning-policy) for semver guarantees.
