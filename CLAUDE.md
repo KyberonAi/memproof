@@ -138,6 +138,31 @@ memproof/
 └── .github/workflows/         # CI, perf-baseline, release
 ```
 
+## Workflow (Claude Code Commands)
+
+This project uses the kyberon-workflow pattern:
+
+- `/spec <feature>` — Create feature specification
+- `/plan <feature>` — Generate implementation plan from approved spec
+- `/build <feature>` — Implement ONE task from plan
+- `/review <feature>` — Check implementation vs acceptance criteria
+- `/commit` — Stage and commit with conventional message
+- `/decision <topic>` — Create Architecture Decision Record
+- `/release <version>` — Prepare and tag a release
+
+**Rules:**
+- No code without an approved spec
+- Python first, then TypeScript mirrors
+- One task per `/build` invocation
+- Run tests before every commit
+
+## Cross-SDK Parity
+
+- Both SDKs produce identical output for same input
+- Same algorithms, same error types, same public API (snake_case <-> camelCase)
+- Shared test vectors in `fixtures/` (when present)
+- Build order: Python first -> TypeScript mirrors -> shared test vectors last
+
 ## Key Conventions
 
 - **Feature parity**: Both SDKs must mirror core logic. Changes to pipeline, risk, or policy should be implemented in both.

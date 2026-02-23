@@ -1,0 +1,40 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(npm run *)",
+      "Bash(npm test *)",
+      "Bash(npm install *)",
+      "Bash(PYTHONPATH=src pytest *)",
+      "Bash(PYTHONPATH=src ruff *)",
+      "Bash(PYTHONPATH=src mypy *)",
+      "Bash(python *)",
+      "Bash(.venv/bin/python *)",
+      "Bash(source .venv/bin/activate *)",
+      "Bash(pip install *)",
+      "Bash(git add *)",
+      "Bash(git commit *)",
+      "Bash(git diff *)",
+      "Bash(git status)",
+      "Bash(git log *)",
+      "Bash(git branch *)",
+      "Bash(git checkout *)",
+      "Bash(git switch *)",
+      "Bash(git stash *)",
+      "Bash(ls *)",
+      "Bash(mkdir -p *)",
+      "Bash(touch *)",
+      "Bash(cp *)",
+      "Bash(mv *)"
+    ],
+    "deny": [
+      "Bash(git push *)",
+      "Bash(git reset --hard *)",
+      "Bash(git rebase *)",
+      "Bash(rm -rf *)",
+      "Bash(npm publish *)",
+      "Bash(twine upload *)",
+      "Bash(curl *)",
+      "Bash(wget *)"
+    ]
+  }
+}
